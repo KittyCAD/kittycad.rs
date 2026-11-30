@@ -541,9 +541,10 @@ impl Payments {
 
     #[doc = "List payment methods for your org.\n\nThis endpoint requires authentication by an org \
              member. It lists payment methods for the authenticated user's org, with the valid \
-             default card first.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of \
-             items returned by a single call\n- `page_token: Option<String>`: Token returned by \
-             previous call to retrieve the subsequent page\n\n```rust,no_run\nuse \
+             default card first. The response identifies the default card, or null when none is \
+             valid.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items returned \
+             by a single call\n- `page_token: Option<String>`: Token returned by previous call to \
+             retrieve the subsequent page\n\n```rust,no_run\nuse \
              futures_util::TryStreamExt;\nasync fn example_payments_list_methods_for_org_stream() \
              -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
              mut payments = client.payments();\n    let mut stream = \
@@ -594,9 +595,10 @@ impl Payments {
 
     #[doc = "List payment methods for your org.\n\nThis endpoint requires authentication by an org \
              member. It lists payment methods for the authenticated user's org, with the valid \
-             default card first.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of \
-             items returned by a single call\n- `page_token: Option<String>`: Token returned by \
-             previous call to retrieve the subsequent page\n\n```rust,no_run\nuse \
+             default card first. The response identifies the default card, or null when none is \
+             valid.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items returned \
+             by a single call\n- `page_token: Option<String>`: Token returned by previous call to \
+             retrieve the subsequent page\n\n```rust,no_run\nuse \
              futures_util::TryStreamExt;\nasync fn example_payments_list_methods_for_org_stream() \
              -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
              mut payments = client.payments();\n    let mut stream = \
@@ -718,6 +720,34 @@ impl Payments {
                 "{}/{}",
                 self.client.base_url,
                 "org/payment/methods/{id}".replace("{id}", id)
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            Ok(())
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Set the default payment method for your org.\n\nThis endpoint requires authentication by an org admin. It sets the default payment method for the authenticated user's org.\n\n**Parameters:**\n\n- `id: &'astr`: Stripe payment method identifier. (required)\n\n```rust,no_run\nasync fn example_payments_set_default_method_for_org() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    client\n        .payments()\n        .set_default_method_for_org(\"some-string\")\n        .await?;\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn set_default_method_for_org<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> Result<(), crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::POST,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "org/payment/methods/{id}/default".replace("{id}", id)
             ),
         );
         req = req.bearer_auth(&self.client.token);
@@ -1400,9 +1430,10 @@ impl Payments {
 
     #[doc = "List payment methods for your user.\n\nThis endpoint requires authentication by any \
              Zoo user. It lists payment methods for the authenticated user, with the valid default \
-             card first.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items \
-             returned by a single call\n- `page_token: Option<String>`: Token returned by previous \
-             call to retrieve the subsequent page\n\n```rust,no_run\nuse \
+             card first. The response identifies the default card, or null when none is \
+             valid.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items returned \
+             by a single call\n- `page_token: Option<String>`: Token returned by previous call to \
+             retrieve the subsequent page\n\n```rust,no_run\nuse \
              futures_util::TryStreamExt;\nasync fn example_payments_list_methods_for_user_stream() \
              -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
              mut payments = client.payments();\n    let mut stream = \
@@ -1453,9 +1484,10 @@ impl Payments {
 
     #[doc = "List payment methods for your user.\n\nThis endpoint requires authentication by any \
              Zoo user. It lists payment methods for the authenticated user, with the valid default \
-             card first.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items \
-             returned by a single call\n- `page_token: Option<String>`: Token returned by previous \
-             call to retrieve the subsequent page\n\n```rust,no_run\nuse \
+             card first. The response identifies the default card, or null when none is \
+             valid.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items returned \
+             by a single call\n- `page_token: Option<String>`: Token returned by previous call to \
+             retrieve the subsequent page\n\n```rust,no_run\nuse \
              futures_util::TryStreamExt;\nasync fn example_payments_list_methods_for_user_stream() \
              -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
              mut payments = client.payments();\n    let mut stream = \

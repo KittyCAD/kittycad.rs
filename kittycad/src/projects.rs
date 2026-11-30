@@ -397,32 +397,14 @@ impl Projects {
         }
     }
 
-    #[doc = "Download all or selected files from a published public \
-             project.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional \
-             comma-separated file IDs from this download's version. Omit to download every file. \
-             An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. \
-             Any ID outside this version returns HTTP 400 with `error_code: \
-             InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs \
-             absent from this version. The entire selection fails: requesting ten IDs with one \
-             missing returns HTTP 400 without an archive. Missing projects or versions still \
-             return HTTP 404. Repeated IDs are included once. Selecting one file still returns the \
-             requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: \
-             Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: The identifier. \
-             (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
-             example_projects_download_public() -> anyhow::Result<()> {\n    let client = \
-             kittycad::Client::new_from_env();\n    client\n        .projects()\n        \
-             .download_public(\n            Some(vec![uuid::Uuid::from_str(\n                \
-             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            \
-             Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
-             .await?;\n    Ok(())\n}\n```"]
+    #[doc = "Download all or selected files from a published public project.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download_public() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .download_public(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn download_public<'a>(
         &'a self,
         file_ids: Option<Vec<uuid::Uuid>>,
         format: Option<crate::types::ProjectArchiveFormat>,
         id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -445,7 +427,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -455,12 +437,19 @@ impl Projects {
         }
     }
 
-    #[doc = "Fetch the public thumbnail for a published project.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_get_public_thumbnail() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    client\n        .projects()\n        .get_public_thumbnail(uuid::Uuid::from_str(\n            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    Ok(())\n}\n```"]
+    #[doc = "Fetch the public thumbnail for a published project.\n\n**Parameters:**\n\n- `id: \
+             uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
+             std::str::FromStr;\nasync fn example_projects_get_public_thumbnail() -> \
+             anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
+             result: bytes::Bytes = client\n        .projects()\n        \
+             .get_public_thumbnail(uuid::Uuid::from_str(\n            \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn get_public_thumbnail<'a>(
         &'a self,
         id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -473,7 +462,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -1210,11 +1199,12 @@ impl Projects {
         }
     }
 
-    #[doc = "Create a project for the authenticated user.\n\nSend multipart data with a JSON `body` part and file parts whose filenames are relative project paths. Include an optional `library_id` in the JSON to create the project in a named library:\n\n```ignorejson { \"title\": \"Bracket\", \"entrypoint_path\": \"main.kcl\", \"library_id\": \"<LIBRARY_ID>\" } ```ignore\n\nA personal library creates a personal project. An accessible library belonging to the active organization creates an organization project with the caller as its creator; creating the project does not require library-management rights. Omitting `library_id` or passing null creates an unassigned personal project, even when the request has an active organization.\n\nThe HTTP 201 response includes `id`, `library_id`, content `revision`, and `metadata_revision`. Later saves preserve membership, even if they include a library field. Use `PUT /user/projects/{id}/library` to move or unassign an existing project instead of uploading its files again.\n\n```rust,no_run\nasync fn example_projects_create() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectResponse = client\n        .projects()\n        .create(vec![kittycad::types::multipart::Attachment {\n            name: \"thing\".to_string(),\n            filepath: Some(\"myfile.json\".into()),\n            content_type: Some(\"application/json\".to_string()),\n            data: std::fs::read(\"myfile.json\").unwrap(),\n        }])\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Create a project for the authenticated user.\n\nSend multipart data with a JSON `body` part and file parts whose filenames are relative project paths. The `filename` parameter carries the path even when the file data comes from bytes or a stream.\n\n`curl --fail-with-body \"$API_BASE_URL/user/projects\" -H \"Authorization: Bearer $API_TOKEN\" -F 'body={\"title\":\"Bracket\",\"entrypoint_path\":\"main.kcl\"};type=application/json' -F 'root=@main.kcl;filename=main.kcl' -F 'part=@parts/bracket.kcl;filename=parts/bracket.kcl'`\n\nInclude `library_id` in the JSON to create the project in a named library. A personal library creates a personal project. An accessible library belonging to the active organization creates an organization project with the caller as its creator; creating the project does not require library-management rights. Omitting `library_id` or passing null creates an unassigned personal project, even when the request has an active organization.\n\nThe HTTP 201 response includes `id`, `library_id`, content `revision`, and `metadata_revision`. Later saves preserve membership, even if they include a library field. Use `PUT /user/projects/{id}/library` to move or unassign an existing project instead of uploading its files again.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_create() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectResponse = client\n        .projects()\n        .create(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            &kittycad::types::CreateProjectRequest {\n                category_ids: vec![uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?],\n                description: Some(\"some-string\".to_string()),\n                entrypoint_path: Some(\"some-string\".to_string()),\n                library_id: Some(uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?),\n                publication_status: Some(kittycad::types::PublicationStatus::Draft),\n                title: \"some-string\".to_string(),\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn create<'a>(
         &'a self,
         attachments: Vec<crate::types::multipart::Attachment>,
+        body: &crate::types::CreateProjectRequest,
     ) -> Result<crate::types::ProjectResponse, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::POST,
@@ -1223,6 +1213,10 @@ impl Projects {
         req = req.bearer_auth(&self.client.token);
         use std::convert::TryInto;
         let mut form = reqwest::multipart::Form::new();
+        let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(&body)?);
+        json_part = json_part.file_name(format!("{}.json", "body"));
+        json_part = json_part.mime_str("application/json")?;
+        form = form.part("body", json_part);
         for attachment in attachments {
             form = form.part(attachment.name.clone(), attachment.try_into()?);
         }
@@ -1281,12 +1275,13 @@ impl Projects {
         }
     }
 
-    #[doc = "Replace one of the authenticated user's projects.\n\nContent saves use the project's content `revision` as `expected_revision` and preserve its current library assignment. Omitting `library_id`, setting it to null, or supplying another library ID here does not move the project. Use `PUT /user/projects/{id}/library` with `metadata_revision` for library changes.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_update() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectResponse = client\n        .projects()\n        .update(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Replace one of the authenticated user's projects.\n\nContent saves use the project's content `revision` as `expected_revision` and preserve its current library assignment and publication state. Omitting `library_id`, setting it to null, or supplying another library ID here does not move the project. Use `PUT /user/projects/{id}/library` with `metadata_revision` for library changes.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_update() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectResponse = client\n        .projects()\n        .update(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::UpdateProjectRequest {\n                category_ids: vec![uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?],\n                deleted_paths: Some(vec![\"some-string\".to_string()]),\n                description: Some(\"some-string\".to_string()),\n                entrypoint_path: Some(\"some-string\".to_string()),\n                expected_revision: Some(\"some-string\".to_string()),\n                library_id: Some(uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?),\n                publication_status: Some(kittycad::types::PublicationStatus::Draft),\n                title: \"some-string\".to_string(),\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn update<'a>(
         &'a self,
         attachments: Vec<crate::types::multipart::Attachment>,
         id: uuid::Uuid,
+        body: &crate::types::UpdateProjectRequest,
     ) -> Result<crate::types::ProjectResponse, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::PUT,
@@ -1299,6 +1294,10 @@ impl Projects {
         req = req.bearer_auth(&self.client.token);
         use std::convert::TryInto;
         let mut form = reqwest::multipart::Form::new();
+        let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(&body)?);
+        json_part = json_part.file_name(format!("{}.json", "body"));
+        json_part = json_part.mime_str("application/json")?;
+        form = form.part("body", json_part);
         for attachment in attachments {
             form = form.part(attachment.name.clone(), attachment.try_into()?);
         }
@@ -1348,14 +1347,38 @@ impl Projects {
         }
     }
 
-    #[doc = "Download all or selected files from the current version of a project.\n\nUse `file_ids=<UUID>,<UUID>` to select files from the current version. This endpoint resolves the project's current version at request time, so file IDs from before a save may no longer belong to it. To download those files, use `/user/projects/{id}/versions/{version_id}/download` with `version_id` set to the `summary.revision` returned alongside that file list. A single selected file still uses the requested tar or zip archive format.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    client\n        .projects()\n        .download(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    Ok(())\n}\n```"]
+    #[doc = "Download all or selected files from the current version of a project.\n\nUse \
+             `file_ids=<UUID>,<UUID>` to select files from the current version. This endpoint \
+             resolves the project's current version at request time, so file IDs from before a \
+             save may no longer belong to it. To download those files, use \
+             `/user/projects/{id}/versions/{version_id}/download` with `version_id` set to the \
+             `summary.revision` returned alongside that file list. A single selected file still \
+             uses the requested tar or zip archive format.\n\n**Parameters:**\n\n- `file_ids: \
+             Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's \
+             version. Omit to download every file. An empty or malformed list returns HTTP 400 \
+             with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP \
+             400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array \
+             listing the requested IDs absent from this version. The entire selection fails: \
+             requesting ten IDs with one missing returns HTTP 400 without an archive. Missing \
+             projects or versions still return HTTP 404. Repeated IDs are included once. Selecting \
+             one file still returns the requested archive format.\n- `format: \
+             Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to \
+             `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
+             std::str::FromStr;\nasync fn example_projects_download() -> anyhow::Result<()> {\n    \
+             let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = \
+             client\n        .projects()\n        .download(\n            \
+             Some(vec![uuid::Uuid::from_str(\n                \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            \
+             Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \
+             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
+             .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn download<'a>(
         &'a self,
         file_ids: Option<Vec<uuid::Uuid>>,
         format: Option<crate::types::ProjectArchiveFormat>,
         id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -1378,7 +1401,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -1786,18 +1809,12 @@ impl Projects {
         }
     }
 
-    #[doc = "Fetch the authenticated owner's current project thumbnail.\n\n**Parameters:**\n\n- \
-             `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
-             std::str::FromStr;\nasync fn example_projects_get_thumbnail() -> anyhow::Result<()> \
-             {\n    let client = kittycad::Client::new_from_env();\n    client\n        \
-             .projects()\n        .get_thumbnail(uuid::Uuid::from_str(\n            \
-             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
-             Ok(())\n}\n```"]
+    #[doc = "Fetch the authenticated owner's current project thumbnail.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_get_thumbnail() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .get_thumbnail(uuid::Uuid::from_str(\n            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn get_thumbnail<'a>(
         &'a self,
         id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -1810,7 +1827,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -1900,12 +1917,13 @@ impl Projects {
         }
     }
 
-    #[doc = "Save an alternate project version without changing the current version.\n\nFor a history A -> B -> C with C current, saving D with B as its parent creates a second child of B. C stays current. Publications and share links keep pointing to their existing versions.\n\nSend a multipart request with a JSON `body` part and file parts. Upload the complete replacement snapshot, including unchanged files. Each uploaded filename must be its relative project path.\n\nExample JSON for the `body` part (replace the parent placeholder with B's UUID):\n\n```ignorejson {   \"parent_version_id\": \"<B_VERSION_ID>\",   \"title\": \"Alternative design\",   \"description\": \"Trying another shape\",   \"entrypoint_path\": \"main.kcl\",   \"deleted_paths\": [\"obsolete.kcl\"] } ```ignore\n\n`parent_version_id` and `title` are required. Description defaults to an empty string, and the entrypoint defaults to `main.kcl`. When supplying `deleted_paths`, list all files removed from the chosen parent B, regardless of the files in current C. An empty list declares that no files were removed; omitting the field skips this deletion-intent check.\n\nSave the JSON as `save-metadata.json`. With D's files in the working directory, set `API_BASE_URL`, `API_TOKEN`, and `PROJECT_ID`, then generate `SAVE_KEY` once for this save (for example, using `uuidgen`):\n\n```ignoresh curl --fail-with-body \\   --request POST \"${API_BASE_URL}/user/projects/${PROJECT_ID}/versions\" \\   --header \"Authorization: Bearer ${API_TOKEN}\" \\   --header \"Idempotency-Key: ${SAVE_KEY}\" \\   --form 'body=<save-metadata.json;type=application/json' \\   --form 'file-0=@project.toml;filename=project.toml' \\   --form 'file-1=@main.kcl;filename=main.kcl' \\   --form 'file-2=@part.kcl;filename=part.kcl' ```ignore\n\nThe HTTP 200 response contains `version_id` (D) and `current_version_id` (C, or the current version when the response is prepared). Read D through `GET /user/projects/{id}/versions/{version_id}` and download it through `GET /user/projects/{id}/versions/{version_id}/download`. Downloads default to TAR; use `?format=zip` for ZIP.\n\n`Idempotency-Key` is optional for all clients. Use a unique key for each save to avoid duplicate versions when retrying. Retain the key, metadata, and submitted file contents across app restarts until the save's outcome is known. Within 24 hours of a successful save, retrying with the same key and contents returns the same version. Changed contents require a new key; reusing an unexpired key with different contents returns HTTP 409 with `IdempotencyConflict`. Without a key, or after its window expires, resending the request can create another version.\n\nWrite access to the project is required, including for retries. A public listing or share link does not grant access to private version history. There is no endpoint to promote an existing alternate version directly to current.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_create_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::CreateProjectVersionResponse = client\n        .projects()\n        .create_version(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Save an alternate project version without changing the current version.\n\nFor a history A -> B -> C with C current, saving D with B as its parent creates a second child of B. C stays current. Publications and share links keep pointing to their existing versions.\n\nSend a multipart request with a JSON `body` part and file parts. Upload the complete replacement snapshot, including unchanged files. Each uploaded filename must be its relative project path.\n\nExample JSON for the `body` part (replace the parent placeholder with B's UUID):\n\n```ignorejson {   \"parent_version_id\": \"<B_VERSION_ID>\",   \"title\": \"Alternative design\",   \"description\": \"Trying another shape\",   \"entrypoint_path\": \"main.kcl\",   \"deleted_paths\": [\"obsolete.kcl\"] } ```ignore\n\n`parent_version_id` and `title` are required. Description defaults to an empty string, and the entrypoint defaults to `main.kcl`. When supplying `deleted_paths`, list all files removed from the chosen parent B, regardless of the files in current C. An empty list declares that no files were removed; omitting the field skips this deletion-intent check.\n\nSave the JSON as `save-metadata.json`. With D's files in the working directory, set `API_BASE_URL`, `API_TOKEN`, and `PROJECT_ID`, then generate `SAVE_KEY` once for this save (for example, using `uuidgen`):\n\n```ignoresh curl --fail-with-body \\   --request POST \"${API_BASE_URL}/user/projects/${PROJECT_ID}/versions\" \\   --header \"Authorization: Bearer ${API_TOKEN}\" \\   --header \"Idempotency-Key: ${SAVE_KEY}\" \\   --form 'body=<save-metadata.json;type=application/json' \\   --form 'file-0=@project.toml;filename=project.toml' \\   --form 'file-1=@main.kcl;filename=main.kcl' \\   --form 'file-2=@part.kcl;filename=part.kcl' ```ignore\n\nThe HTTP 200 response contains `version_id` (D) and `current_version_id` (C, or the current version when the response is prepared). Read D through `GET /user/projects/{id}/versions/{version_id}` and download it through `GET /user/projects/{id}/versions/{version_id}/download`. Downloads default to TAR; use `?format=zip` for ZIP.\n\n`Idempotency-Key` is optional for all clients. Use a unique key for each save to avoid duplicate versions when retrying. Retain the key, metadata, and submitted file contents across app restarts until the save's outcome is known. Within 24 hours of a successful save, retrying with the same key and contents returns the same version. Changed contents require a new key; reusing an unexpired key with different contents returns HTTP 409 with `IdempotencyConflict`. Without a key, or after its window expires, resending the request can create another version.\n\nWrite access to the project is required, including for retries. A public listing or share link does not grant access to private version history. There is no endpoint to promote an existing alternate version directly to current.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_create_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::CreateProjectVersionResponse = client\n        .projects()\n        .create_version(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::CreateProjectVersionRequest {\n                deleted_paths: Some(vec![\"some-string\".to_string()]),\n                description: Some(\"some-string\".to_string()),\n                entrypoint_path: Some(\"some-string\".to_string()),\n                parent_version_id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n                title: \"some-string\".to_string(),\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn create_version<'a>(
         &'a self,
         attachments: Vec<crate::types::multipart::Attachment>,
         id: uuid::Uuid,
+        body: &crate::types::CreateProjectVersionRequest,
     ) -> Result<crate::types::CreateProjectVersionResponse, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::POST,
@@ -1918,6 +1936,10 @@ impl Projects {
         req = req.bearer_auth(&self.client.token);
         use std::convert::TryInto;
         let mut form = reqwest::multipart::Form::new();
+        let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(&body)?);
+        json_part = json_part.file_name(format!("{}.json", "body"));
+        json_part = json_part.mime_str("application/json")?;
+        form = form.part("body", json_part);
         for attachment in attachments {
             form = form.part(attachment.name.clone(), attachment.try_into()?);
         }
@@ -1979,30 +2001,7 @@ impl Projects {
         }
     }
 
-    #[doc = "Download all or selected files saved in one project version.\n\nSelect files with \
-             `file_ids=<UUID>,<UUID>`. IDs must belong to this version; omitted files are \
-             excluded, including the manifest unless explicitly selected. The response is a tar or \
-             zip archive even when selecting one file.\n\n**Parameters:**\n\n- `file_ids: \
-             Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's \
-             version. Omit to download every file. An empty or malformed list returns HTTP 400 \
-             with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP \
-             400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array \
-             listing the requested IDs absent from this version. The entire selection fails: \
-             requesting ten IDs with one missing returns HTTP 400 without an archive. Missing \
-             projects or versions still return HTTP 404. Repeated IDs are included once. Selecting \
-             one file still returns the requested archive format.\n- `format: \
-             Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to \
-             `tar`.\n- `id: uuid::Uuid`: Project identifier. (required)\n- `version_id: \
-             uuid::Uuid`: Requested version identifier. (required)\n\n```rust,no_run\nuse \
-             std::str::FromStr;\nasync fn example_projects_download_version() -> \
-             anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    \
-             client\n        .projects()\n        .download_version(\n            \
-             Some(vec![uuid::Uuid::from_str(\n                \
-             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            \
-             Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
-             .await?;\n    Ok(())\n}\n```"]
+    #[doc = "Download all or selected files saved in one project version.\n\nSelect files with `file_ids=<UUID>,<UUID>`. IDs must belong to this version; omitted files are excluded, including the manifest unless explicitly selected. The response is a tar or zip archive even when selecting one file.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: Project identifier. (required)\n- `version_id: uuid::Uuid`: Requested version identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .download_version(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn download_version<'a>(
         &'a self,
@@ -2010,7 +2009,7 @@ impl Projects {
         format: Option<crate::types::ProjectArchiveFormat>,
         id: uuid::Uuid,
         version_id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -2035,7 +2034,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -2049,17 +2048,17 @@ impl Projects {
              uuid::Uuid`: Project identifier. (required)\n- `version_id: uuid::Uuid`: Requested \
              version identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
              example_projects_get_version_thumbnail() -> anyhow::Result<()> {\n    let client = \
-             kittycad::Client::new_from_env();\n    client\n        .projects()\n        \
-             .get_version_thumbnail(\n            \
+             kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        \
+             .projects()\n        .get_version_thumbnail(\n            \
              uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            \
              uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
-             .await?;\n    Ok(())\n}\n```"]
+             .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn get_version_thumbnail<'a>(
         &'a self,
         id: uuid::Uuid,
         version_id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -2074,7 +2073,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {

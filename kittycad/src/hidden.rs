@@ -275,14 +275,14 @@ impl Hidden {
         }
     }
 
-    #[doc = "Download all or selected files using a share link.\n\nFile IDs must belong to the version pinned by this link. Manifest downloads retain the same public-data sanitization when selected individually.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `key: &'astr`: Share-link key. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_hidden_download_shared_project() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    client\n        .hidden()\n        .download_shared_project(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \"some-string\",\n        )\n        .await?;\n    Ok(())\n}\n```"]
+    #[doc = "Download all or selected files using a share link.\n\nFile IDs must belong to the version pinned by this link. Manifest downloads retain the same public-data sanitization when selected individually.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `key: &'astr`: Share-link key. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_hidden_download_shared_project() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .hidden()\n        .download_shared_project(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \"some-string\",\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn download_shared_project<'a>(
         &'a self,
         file_ids: Option<Vec<uuid::Uuid>>,
         format: Option<crate::types::ProjectArchiveFormat>,
         key: &'a str,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -305,7 +305,7 @@ impl Hidden {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {

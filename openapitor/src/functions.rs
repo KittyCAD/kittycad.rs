@@ -793,6 +793,44 @@ fn is_multipart(
     Ok(false)
 }
 
+// Multipart schemas describe the whole form. The method's body argument is
+// just the JSON metadata part; file parts are supplied through attachments.
+fn request_body_schema(
+    media_type: &str,
+    content: &openapiv3::MediaType,
+    spec: &openapiv3::OpenAPI,
+) -> Result<Option<openapiv3::ReferenceOr<openapiv3::Schema>>> {
+    let Some(schema) = &content.schema else {
+        return Ok(None);
+    };
+    if media_type == "multipart/form-data" {
+        let expanded = schema.expand(spec)?;
+        if let openapiv3::SchemaKind::Type(openapiv3::Type::Object(object)) = &expanded.schema_kind
+        {
+            if content
+                .encoding
+                .get("body")
+                .and_then(|encoding| encoding.content_type.as_deref())
+                == Some("application/json")
+            {
+                if let Some(body) = object.properties.get("body") {
+                    return Ok(Some(match body {
+                        openapiv3::ReferenceOr::Reference { reference } => {
+                            openapiv3::ReferenceOr::Reference {
+                                reference: reference.clone(),
+                            }
+                        }
+                        openapiv3::ReferenceOr::Item(body) => {
+                            openapiv3::ReferenceOr::Item((**body).clone())
+                        }
+                    }));
+                }
+            }
+        }
+    }
+    Ok(Some(schema.clone()))
+}
+
 /// Return the request body type for the operation.
 fn get_request_body(
     type_space: &mut crate::types::TypeSpace,
@@ -806,8 +844,8 @@ fn get_request_body(
 
         // Iterate over all the media types and return the first request.
         for (media_type, content) in &request_body.content {
-            if let Some(s) = &content.schema {
-                let t = match s {
+            if let Some(s) = request_body_schema(media_type, content, &type_space.spec)? {
+                let t = match &s {
                     openapiv3::ReferenceOr::Reference { .. } => {
                         crate::types::get_type_name_from_reference(
                             &s.reference()?,
@@ -858,8 +896,8 @@ fn get_request_body_example(
 
         // Iterate over all the media types and return the first request.
         for (media_type, content) in &request_body.content {
-            if let Some(s) = &content.schema {
-                let t = match s {
+            if let Some(s) = request_body_schema(media_type, content, &type_space.spec)? {
+                let t = match &s {
                     openapiv3::ReferenceOr::Reference { .. } => {
                         let name = crate::types::get_type_name_from_reference(
                             &s.reference()?,
@@ -1545,7 +1583,11 @@ fn get_function_body(
                 }
             }
             _ => {
-                if response.type_name.is_string()? {
+                if response.type_name.rendered()? == "bytes::Bytes" {
+                    quote! {
+                        Ok(resp.bytes().await?)
+                    }
+                } else if response.type_name.is_string()? {
                     quote! {
                         // Get the text for the response.
                         let text = resp.text().await?;

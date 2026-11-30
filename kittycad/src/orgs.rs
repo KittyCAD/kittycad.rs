@@ -530,16 +530,16 @@ impl Orgs {
     #[doc = "Bulk-download KCL outputs for successful dataset conversions.\n\n**Parameters:**\n\n- \
              `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
              std::str::FromStr;\nasync fn example_orgs_download_dataset_successful_kcl_bulk() -> \
-             anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    \
-             client\n        .orgs()\n        \
+             anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
+             result: bytes::Bytes = client\n        .orgs()\n        \
              .download_dataset_successful_kcl_bulk(uuid::Uuid::from_str(\n            \
              \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
-             Ok(())\n}\n```"]
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn download_dataset_successful_kcl_bulk<'a>(
         &'a self,
         id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -552,7 +552,7 @@ impl Orgs {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -729,22 +729,13 @@ impl Orgs {
         }
     }
 
-    #[doc = "Download the original source file for a specific dataset \
-             conversion.\n\n**Parameters:**\n\n- `conversion_id: uuid::Uuid`: Conversion \
-             identifier. (required)\n- `id: uuid::Uuid`: Dataset identifier. \
-             (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
-             example_orgs_download_dataset_conversion_original() -> anyhow::Result<()> {\n    let \
-             client = kittycad::Client::new_from_env();\n    client\n        .orgs()\n        \
-             .download_dataset_conversion_original(\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
-             .await?;\n    Ok(())\n}\n```"]
+    #[doc = "Download the original source file for a specific dataset conversion.\n\n**Parameters:**\n\n- `conversion_id: uuid::Uuid`: Conversion identifier. (required)\n- `id: uuid::Uuid`: Dataset identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_orgs_download_dataset_conversion_original() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .orgs()\n        .download_dataset_conversion_original(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn download_dataset_conversion_original<'a>(
         &'a self,
         conversion_id: uuid::Uuid,
         id: uuid::Uuid,
-    ) -> Result<(), crate::types::error::Error> {
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -759,7 +750,7 @@ impl Orgs {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(())
+            Ok(resp.bytes().await?)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
