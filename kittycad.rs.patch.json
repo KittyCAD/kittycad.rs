@@ -313,6 +313,14 @@
   },
   {
     "op": "add",
+    "path": "/paths/~1ml~1kcl~1migrations~1{operation_id}~1original/get/x-rust",
+    "value": {
+      "example": "/// Get the original files for a KCL migration.\n/// \n/// Returns the project as it was before migration, keyed by file path. Only the user who started the migration can retrieve it.\n/// \n/// **Parameters:**\n/// \n/// - `operation_id: uuid::Uuid`: The request ID used to start the migration. (required)\nuse std::str::FromStr;\nasync fn example_ml_get_kcl_migration_original() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: std::collections::HashMap<String, Vec<u8>> = client\n        .ml()\n        .get_kcl_migration_original(uuid::Uuid::from_str(\n            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n",
+      "libDocsLink": "https://docs.rs/kittycad/latest/kittycad/ml/struct.Ml.html#method.get_kcl_migration_original"
+    }
+  },
+  {
+    "op": "add",
     "path": "/paths/~1oauth2~1authorization-requests~1{request_id}/get/x-rust",
     "value": {
       "example": "/// Get a pending OAuth 2.0 authorization request for the consent page.\n/// \n/// **Parameters:**\n/// \n/// - `request_id: uuid::Uuid`: The pending authorization request ID. (required)\nuse std::str::FromStr;\nasync fn example_oauth2_get_oauth_2_authorization_request() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::Oauth2AuthorizationRequestResponse = client\n        .oauth2()\n        .get_oauth_2_authorization_request(uuid::Uuid::from_str(\n            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n",
