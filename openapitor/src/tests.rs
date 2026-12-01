@@ -103,6 +103,85 @@ impl BlockingTestContext for TestContext {
 
 #[test_context(TestContext)]
 #[test]
+fn test_binary_response_generation(ctx: &mut TestContext) {
+    let opts = crate::Opts {
+        input: ctx.tmp_dir.clone(),
+        output: ctx.tmp_dir.clone(),
+        name: "binary_downloads".to_string(),
+        target_version: "1.0.0".to_string(),
+        description: "Binary download test client.".to_string(),
+        ..Default::default()
+    };
+    let responses = serde_json::json!({
+        "200": {
+            "description": "Binary download",
+            "content": {
+                "application/pdf": { "schema": { "type": "string", "format": "binary" } }
+            }
+        }
+    });
+    let parameters = (0..5)
+        .map(|index| {
+            serde_json::json!({
+                "name": format!("option_{index}"),
+                "in": "query",
+                "schema": { "type": "string" }
+            })
+        })
+        .collect::<Vec<_>>();
+    let spec = serde_json::from_value(serde_json::json!({
+        "openapi": "3.0.3",
+        "info": { "title": "Binary downloads", "version": "1.0.0" },
+        "paths": {
+            "/json-download": {
+                "get": {
+                    "tags": ["files"],
+                    "operationId": "download_json",
+                    "responses": {
+                        "200": {
+                            "description": "JSON file download",
+                            "content": {
+                                "application/json": {
+                                    "schema": { "type": "string", "format": "binary" }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "/download": {
+                "get": {
+                    "tags": ["files"],
+                    "operationId": "download",
+                    "responses": responses
+                },
+                "post": {
+                    "tags": ["files"],
+                    "operationId": "convert",
+                    "parameters": parameters,
+                    "requestBody": {
+                        "required": true,
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": { "type": "string", "format": "binary" }
+                            }
+                        }
+                    },
+                    "responses": responses
+                }
+            }
+        }
+    }))
+    .unwrap();
+
+    // Compile both download variants, including wrappers with no arguments and
+    // wrappers that forward a parameter struct and request body.
+    crate::generate(&spec, &opts).unwrap();
+    run_cargo_test(&opts).unwrap();
+}
+
+#[test_context(TestContext)]
+#[test]
 #[ignore]
 fn test_kittycad_generation(ctx: &mut TestContext) {
     let opts = crate::Opts {

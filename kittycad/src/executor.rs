@@ -365,13 +365,18 @@ impl Executor {
         }
     }
 
-    #[doc = "Download a verified private execution artifact with bounded streaming.\n\n**Parameters:**\n\n- `artifact_id: uuid::Uuid`: Archive-scoped artifact. (required)\n- `id: uuid::Uuid`: Owning job. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_executor_download_execution_job_artifact() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .executor()\n        .download_execution_job_artifact(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Download a verified private execution artifact with bounded \
+             streaming.\n\n**Parameters:**\n\n- `artifact_id: uuid::Uuid`: Archive-scoped \
+             artifact. (required)\n- `id: uuid::Uuid`: Owning job. (required)\n\nReturns the \
+             successful HTTP response without reading its body. Inspect `headers()` for metadata \
+             such as `Content-Disposition`, then use `bytes()` or `chunk()` to read the download. \
+             Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn download_execution_job_artifact<'a>(
+    pub async fn download_execution_job_artifact_with_response<'a>(
         &'a self,
         artifact_id: uuid::Uuid,
         id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -386,7 +391,7 @@ impl Executor {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -394,6 +399,20 @@ impl Executor {
                 status,
             })
         }
+    }
+
+    #[doc = "Download a verified private execution artifact with bounded streaming.\n\n**Parameters:**\n\n- `artifact_id: uuid::Uuid`: Archive-scoped artifact. (required)\n- `id: uuid::Uuid`: Owning job. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_executor_download_execution_job_artifact() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .executor()\n        .download_execution_job_artifact(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use [`download_execution_job_artifact_with_response`](Self::download_execution_job_artifact_with_response)."]
+    #[tracing::instrument]
+    pub async fn download_execution_job_artifact<'a>(
+        &'a self,
+        artifact_id: uuid::Uuid,
+        id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self
+            .download_execution_job_artifact_with_response(artifact_id, id)
+            .await?;
+        Ok(resp.bytes().await?)
     }
 
     #[doc = "Idempotently request cancellation of an execution job.\n\n**Parameters:**\n\n- `id: \

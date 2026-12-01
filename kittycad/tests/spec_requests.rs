@@ -17,11 +17,24 @@ fn mock_response(
     content_type: &str,
     body: &[u8],
 ) -> (kittycad::Client, JoinHandle<Request>) {
+    mock_response_with_headers(status, content_type, &[], body)
+}
+
+fn mock_response_with_headers(
+    status: &str,
+    content_type: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> (kittycad::Client, JoinHandle<Request>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
+    let headers = headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}\r\n"))
+        .collect::<String>();
     let response = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: \
-         close\r\n\r\n",
+         close\r\n{headers}\r\n",
         body.len()
     );
     let body = body.to_vec();
@@ -93,6 +106,118 @@ async fn binary_downloads_preserve_non_utf8_bytes() {
         };
         assert_eq!(downloaded.unwrap().as_ref(), data);
         assert!(request.join().unwrap().headers.starts_with("GET "));
+    }
+}
+
+#[tokio::test]
+async fn binary_download_responses_preserve_headers_and_bytes() {
+    let data = b"\x00\xff\x80archive\r\n";
+    let id = uuid::Uuid::nil();
+    let conversion_id = uuid::Uuid::from_u128(1);
+    let disposition = "attachment; filename=\"bracket.step\"; filename*=UTF-8''bracket.step";
+    for operation in ["dataset_original", "dataset_bulk", "project"] {
+        let (client, request) = mock_response_with_headers(
+            "200 OK",
+            "application/octet-stream",
+            &[
+                ("Content-Disposition", disposition),
+                ("X-Api-Call-Id", "download-123"),
+            ],
+            data,
+        );
+        let response = match operation {
+            "dataset_original" => {
+                client
+                    .orgs()
+                    .download_dataset_conversion_original_with_response(conversion_id, id)
+                    .await
+            }
+            "dataset_bulk" => {
+                client
+                    .orgs()
+                    .download_dataset_successful_kcl_bulk_with_response(id)
+                    .await
+            }
+            _ => {
+                client
+                    .projects()
+                    .download_with_response(
+                        Some(vec![conversion_id]),
+                        Some(kittycad::types::ProjectArchiveFormat::Zip),
+                        id,
+                    )
+                    .await
+            }
+        }
+        .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        assert_eq!(response.headers()["content-disposition"], disposition);
+        assert_eq!(
+            response.headers()["content-type"],
+            "application/octet-stream"
+        );
+        assert_eq!(response.headers()["x-api-call-id"], "download-123");
+        assert_eq!(response.bytes().await.unwrap().as_ref(), data);
+        let request = request.join().unwrap();
+        let path = match operation {
+            "dataset_original" => {
+                format!("/org/datasets/{id}/conversions/{conversion_id}/original")
+            }
+            "dataset_bulk" => format!("/org/datasets/{id}/bulk-download/kcl"),
+            _ => format!("/user/projects/{id}/download?file_ids={conversion_id}&format=zip"),
+        };
+        assert!(request
+            .headers
+            .starts_with(&format!("GET {path} HTTP/1.1\r\n")));
+        assert!(request
+            .headers
+            .to_ascii_lowercase()
+            .contains("authorization: bearer test-token\r\n"));
+    }
+}
+
+#[tokio::test]
+async fn binary_download_response_body_can_be_streamed_without_filename_header() {
+    let data = b"\x00\xff\x80archive\r\n";
+    let (client, request) = mock_response("200 OK", "application/x-tar", data);
+    let mut response = client
+        .orgs()
+        .download_dataset_successful_kcl_bulk_with_response(uuid::Uuid::nil())
+        .await
+        .unwrap();
+    assert!(response.headers().get("content-disposition").is_none());
+    let mut downloaded = Vec::new();
+    while let Some(chunk) = response.chunk().await.unwrap() {
+        downloaded.extend_from_slice(&chunk);
+    }
+    assert_eq!(downloaded, data);
+    request.join().unwrap();
+}
+
+#[tokio::test]
+async fn binary_download_errors_preserve_status_and_body() {
+    let id = uuid::Uuid::nil();
+    for with_response in [false, true] {
+        let (client, request) = mock_response("404 Not Found", "text/plain", b"missing conversion");
+        let error = if with_response {
+            client
+                .orgs()
+                .download_dataset_conversion_original_with_response(id, id)
+                .await
+                .unwrap_err()
+        } else {
+            client
+                .orgs()
+                .download_dataset_conversion_original(id, id)
+                .await
+                .unwrap_err()
+        };
+        let kittycad::types::error::Error::Server { status, body } = error else {
+            panic!("expected an SDK server error");
+        };
+        assert_eq!(status, reqwest::StatusCode::NOT_FOUND);
+        assert_eq!(body, "missing conversion");
+        request.join().unwrap();
     }
 }
 
