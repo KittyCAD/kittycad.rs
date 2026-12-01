@@ -1006,6 +1006,84 @@ impl tabled::Tabled for AddressResponseResultsPage {
     }
 }
 
+#[doc = "A field-specific failure reported by EasyPost address verification."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AddressVerificationFieldError {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    pub field: String,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
+}
+
+impl std::fmt::Display for AddressVerificationFieldError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AddressVerificationFieldError {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(code) = &self.code {
+                format!("{:?}", code).into()
+            } else {
+                String::new().into()
+            },
+            self.field.clone().into(),
+            self.message.clone().into(),
+            if let Some(suggestion) = &self.suggestion {
+                format!("{:?}", suggestion).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "code".into(),
+            "field".into(),
+            "message".into(),
+            "suggestion".into(),
+        ]
+    }
+}
+
+#[doc = "An address check never saves a local address or purchases postage. Invalid addresses are a normal validation result, not a transport failure."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+#[serde(tag = "status")]
+pub enum AddressVerificationResponse {
+    #[doc = "Corrected postal fields after successful delivery verification. Ask the customer to confirm changes before saving."]
+    #[serde(rename = "verified")]
+    Verified {
+        #[doc = "The corrected postal destination. Keep the contact information submitted by the customer when saving."]
+        postal: AddressDetails,
+    },
+    #[doc = "Provider validation details, including field-specific and plain-text errors."]
+    #[serde(rename = "invalid")]
+    Invalid {
+        #[doc = "EasyPost's machine-readable verification failure code."]
+        code: String,
+        #[doc = "Field errors; provider text-only errors use the whole-address field, \"address\"."]
+        errors: Vec<AddressVerificationFieldError>,
+        #[doc = "The provider's explanation of the validation failure."]
+        message: String,
+    },
+}
+
 #[doc = "Edge info struct (useful for maintaining mappings between edges and faces and adjacent/opposite edges)."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -1307,13 +1385,13 @@ pub struct AnnotationBasicDimension {
     pub plane_id: uuid::Uuid,
     #[doc = "Number of decimal places to use when displaying tolerance and dimension values"]
     pub precision: u32,
-    #[doc = "Edge reference to use to measure the dimension from If both `to_entity_id` and `to_edge_reference` are provided, `to_edge_reference` takes precedence."]
+    #[doc = "Edge reference to use to measure the dimension to If both `to_entity_id` and `to_edge_reference` are provided, `to_edge_reference` takes precedence. Note - If no \"to\" entity is provided, then a single leader is used to annotate the dimension."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_edge_reference: Option<EdgeSpecifier>,
     #[doc = "Entity to measure the dimension to"]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_entity_id: Option<uuid::Uuid>,
-    #[doc = "Position within the entity to position the dimension leader from"]
+    #[doc = "Position within the entity to position the dimension leader to"]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_entity_leader_pos: Option<AnnotationMbdLeaderPosition>,
     #[doc = "Normalized position within the entity to position the dimension to Deprecated; please use `to_entity_leader_pos`"]
@@ -5256,6 +5334,29 @@ impl tabled::Tabled for ComponentTransform {
     }
 }
 
+#[doc = "Compression requested for a binary command response. Small or incompressible responses may remain uncompressed."]
+#[derive(
+    Default,
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum CompressionType {
+    #[doc = "Zstandard framing, detected by magic bytes `28 b5 2f fd`, around the complete MessagePack response."]
+    #[serde(rename = "zstd")]
+    #[display("zstd")]
+    #[default]
+    Zstd,
+}
+
 #[doc = "A conversation composed of many ML prompts."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -5841,6 +5942,105 @@ impl tabled::Tabled for CreateProjectLibraryRequest {
     }
 }
 
+#[doc = "Owner-controlled publication state.\n\nOn creation, omit or send null to start private. Replacement preserves the existing state."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum PublicationStatus {
+    #[serde(rename = "private")]
+    #[display("private")]
+    Private,
+    #[serde(rename = "draft")]
+    #[display("draft")]
+    Draft,
+}
+
+#[doc = "Request payload for creating or replacing a user-owned project."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct CreateProjectRequest {
+    #[doc = "Selected submission categories for the project. New assignments must be active; updates may retain already assigned inactive categories."]
+    #[serde(default)]
+    pub category_ids: Vec<uuid::Uuid>,
+    #[doc = "User-facing description for the new project."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[doc = "Relative project path matching an uploaded filename. Must be nonblank and cannot contain `..`."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entrypoint_path: Option<String>,
+    #[doc = "Optional destination library for a new project. Omitted or null leaves the project unassigned."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library_id: Option<uuid::Uuid>,
+    #[doc = "Owner-controlled publication state.\n\nOn creation, omit or send null to start private. Replacement preserves the existing state."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publication_status: Option<PublicationStatus>,
+    #[doc = "User-facing title. Must contain at least one non-whitespace character."]
+    pub title: String,
+}
+
+impl std::fmt::Display for CreateProjectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for CreateProjectRequest {
+    const LENGTH: usize = 6;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.category_ids).into(),
+            if let Some(description) = &self.description {
+                format!("{:?}", description).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(entrypoint_path) = &self.entrypoint_path {
+                format!("{:?}", entrypoint_path).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(library_id) = &self.library_id {
+                format!("{:?}", library_id).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(publication_status) = &self.publication_status {
+                format!("{:?}", publication_status).into()
+            } else {
+                String::new().into()
+            },
+            self.title.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "category_ids".into(),
+            "description".into(),
+            "entrypoint_path".into(),
+            "library_id".into(),
+            "publication_status".into(),
+            "title".into(),
+        ]
+    }
+}
+
 #[doc = "Request payload for creating a new project share link."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -5874,6 +6074,72 @@ impl tabled::Tabled for CreateProjectShareLinkRequest {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["access_mode".into()]
+    }
+}
+
+#[doc = "Request payload for saving a version without changing the current version."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct CreateProjectVersionRequest {
+    #[doc = "Paths intentionally omitted from the chosen parent version."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_paths: Option<Vec<String>>,
+    #[doc = "Description saved with the new version."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[doc = "Relative project path matching an uploaded filename. Must be nonblank and cannot contain `..`."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entrypoint_path: Option<String>,
+    #[doc = "A UUID usually v4 or v7"]
+    pub parent_version_id: uuid::Uuid,
+    #[doc = "Title saved with the new version. Must contain at least one non-whitespace character."]
+    pub title: String,
+}
+
+impl std::fmt::Display for CreateProjectVersionRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for CreateProjectVersionRequest {
+    const LENGTH: usize = 5;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(deleted_paths) = &self.deleted_paths {
+                format!("{:?}", deleted_paths).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(description) = &self.description {
+                format!("{:?}", description).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(entrypoint_path) = &self.entrypoint_path {
+                format!("{:?}", entrypoint_path).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.parent_version_id).into(),
+            self.title.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "deleted_paths".into(),
+            "description".into(),
+            "entrypoint_path".into(),
+            "parent_version_id".into(),
+            "title".into(),
+        ]
     }
 }
 
@@ -8751,6 +9017,860 @@ pub enum ErrorCode {
     MessageTypeNotAcceptedForWebRTC,
 }
 
+#[doc = "Public metadata, without internal bucket/key or routing identity."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionArtifact {
+    #[doc = "Exact stored bytes."]
+    pub byte_length: u64,
+    #[doc = "Archive-scoped identifier accepted by the download endpoint."]
+    pub id: uuid::Uuid,
+    #[doc = "Relative filename, not a storage location."]
+    pub path: String,
+    #[doc = "Whole-object SHA-256 for client verification."]
+    #[serde(rename = "sha256")]
+    pub sha_256: String,
+}
+
+impl std::fmt::Display for ExecutionArtifact {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionArtifact {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.byte_length).into(),
+            format!("{:?}", self.id).into(),
+            self.path.clone().into(),
+            self.sha_256.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "byte_length".into(),
+            "id".into(),
+            "path".into(),
+            "sha_256".into(),
+        ]
+    }
+}
+
+#[doc = "A single page of results"]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionArtifactResultsPage {
+    #[doc = "list of items on this page of results"]
+    pub items: Vec<ExecutionArtifact>,
+    #[doc = "token used to fetch the next page of results (if any)"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_page: Option<String>,
+}
+
+impl std::fmt::Display for ExecutionArtifactResultsPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "requests")]
+impl crate::types::paginate::Pagination for ExecutionArtifactResultsPage {
+    type Item = ExecutionArtifact;
+    fn has_more_pages(&self) -> bool {
+        self.next_page.is_some()
+    }
+
+    fn next_page_token(&self) -> Option<String> {
+        self.next_page.clone()
+    }
+
+    fn next_page(
+        &self,
+        req: reqwest::Request,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        self.next_page_with_param(req, "next_page")
+    }
+
+    fn next_page_with_param(
+        &self,
+        req: reqwest::Request,
+        page_param: &str,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        let mut req = req.try_clone().ok_or_else(|| {
+            crate::types::error::Error::InvalidRequest(format!(
+                "failed to clone request: {:?}",
+                req
+            ))
+        })?;
+        req.url_mut()
+            .query_pairs_mut()
+            .append_pair(page_param, self.next_page.as_deref().unwrap_or(""));
+        Ok(req)
+    }
+
+    fn items(&self) -> Vec<Self::Item> {
+        self.items.clone()
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionArtifactResultsPage {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.items).into(),
+            if let Some(next_page) = &self.next_page {
+                format!("{:?}", next_page).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["items".into(), "next_page".into()]
+    }
+}
+
+#[doc = "Archival state and verified complete objects, including partial failure results."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionArtifactsResponse {
+    #[doc = "A page of output metadata. Empty while pending; state distinguishes this from a complete empty archive."]
+    pub artifacts: ExecutionArtifactResultsPage,
+    #[doc = "Safe archival failure classification, separate from execution outcome."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_code: Option<String>,
+    #[doc = "Pending, complete, failed, or not_created when canceled before dispatch."]
+    pub state: String,
+}
+
+impl std::fmt::Display for ExecutionArtifactsResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionArtifactsResponse {
+    const LENGTH: usize = 3;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.artifacts).into(),
+            if let Some(failure_code) = &self.failure_code {
+                format!("{:?}", failure_code).into()
+            } else {
+                String::new().into()
+            },
+            self.state.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["artifacts".into(), "failure_code".into(), "state".into()]
+    }
+}
+
+#[doc = "An uploaded input and the filename supplied for a multipart upload."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionInputArtifact {
+    pub byte_length: u64,
+    #[doc = "A UUID usually v4 or v7"]
+    pub id: uuid::Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(rename = "sha256")]
+    pub sha_256: String,
+}
+
+impl std::fmt::Display for ExecutionInputArtifact {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionInputArtifact {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.byte_length).into(),
+            format!("{:?}", self.id).into(),
+            if let Some(path) = &self.path {
+                format!("{:?}", path).into()
+            } else {
+                String::new().into()
+            },
+            self.sha_256.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "byte_length".into(),
+            "id".into(),
+            "path".into(),
+            "sha_256".into(),
+        ]
+    }
+}
+
+#[doc = "Inputs from a multipart upload, in request order."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionInputBatch {
+    pub artifacts: Vec<ExecutionInputArtifact>,
+}
+
+impl std::fmt::Display for ExecutionInputBatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionInputBatch {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.artifacts).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["artifacts".into()]
+    }
+}
+
+#[doc = "A single raw input or a batch of multipart inputs."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionInputUploadResponse {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub byte_length: Option<u64>,
+    #[doc = "A UUID usually v4 or v7"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<uuid::Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(rename = "sha256", default, skip_serializing_if = "Option::is_none")]
+    pub sha_256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artifacts: Option<Vec<ExecutionInputArtifact>>,
+}
+
+impl std::fmt::Display for ExecutionInputUploadResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionInputUploadResponse {
+    const LENGTH: usize = 5;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(byte_length) = &self.byte_length {
+                format!("{:?}", byte_length).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(id) = &self.id {
+                format!("{:?}", id).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(path) = &self.path {
+                format!("{:?}", path).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(sha_256) = &self.sha_256 {
+                format!("{:?}", sha_256).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(artifacts) = &self.artifacts {
+                format!("{:?}", artifacts).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "byte_length".into(),
+            "id".into(),
+            "path".into(),
+            "sha_256".into(),
+            "artifacts".into(),
+        ]
+    }
+}
+
+#[doc = "Request to create an asynchronous execution job."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionJobCreateRequest {
+    #[doc = "Command and arguments. This is argv, not a shell command."]
+    pub command: Vec<String>,
+    #[doc = "Pinned compute-profile catalog identifier."]
+    pub compute_profile_id: String,
+    #[doc = "Bounded, non-secret environment variables."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<std::collections::HashMap<String, String>>,
+    #[doc = "Artifacts to stage before execution."]
+    #[serde(default)]
+    pub inputs: Vec<ExecutionJobInput>,
+    #[doc = "Relative paths or globs to collect after execution."]
+    #[serde(default)]
+    pub outputs: Vec<ExecutionJobOutput>,
+    #[doc = "Pinned runtime catalog identifier."]
+    pub runtime_id: String,
+    #[doc = "Hard execution timeout in seconds."]
+    pub timeout_seconds: i64,
+}
+
+impl std::fmt::Display for ExecutionJobCreateRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionJobCreateRequest {
+    const LENGTH: usize = 7;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.command).into(),
+            self.compute_profile_id.clone().into(),
+            if let Some(environment) = &self.environment {
+                format!("{:?}", environment).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.inputs).into(),
+            format!("{:?}", self.outputs).into(),
+            self.runtime_id.clone().into(),
+            format!("{:?}", self.timeout_seconds).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "command".into(),
+            "compute_profile_id".into(),
+            "environment".into(),
+            "inputs".into(),
+            "outputs".into(),
+            "runtime_id".into(),
+            "timeout_seconds".into(),
+        ]
+    }
+}
+
+#[doc = "An input artifact staged at a relative path before execution."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionJobInput {
+    #[doc = "Owner-scoped artifact returned by `POST /execution/inputs`."]
+    pub artifact_id: uuid::Uuid,
+    #[doc = "Relative path inside the isolated work directory."]
+    pub path: String,
+}
+
+impl std::fmt::Display for ExecutionJobInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionJobInput {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.artifact_id).into(),
+            self.path.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["artifact_id".into(), "path".into()]
+    }
+}
+
+#[doc = "An output path or glob to collect after execution."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionJobOutput {
+    #[doc = "Relative path or glob inside the isolated work directory."]
+    pub path: String,
+    #[doc = "Missing required output fails archival; defaults to true."]
+    #[serde(default)]
+    pub required: bool,
+}
+
+impl std::fmt::Display for ExecutionJobOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionJobOutput {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            self.path.clone().into(),
+            format!("{:?}", self.required).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["path".into(), "required".into()]
+    }
+}
+
+#[doc = "Small lifecycle summary. Fetch immutable inputs explicitly via `/specification`."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionJobResponse {
+    #[doc = "Most recently allocated attempt number, or zero before orchestration."]
+    pub active_attempt: i64,
+    #[doc = "Time output finalization reached a terminal state."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[doc = "Pinned compute-profile catalog identifier."]
+    pub compute_profile_id: String,
+    #[doc = "Creation time."]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Time customer code stopped running."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_ended_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[doc = "Stable job identifier."]
+    pub id: uuid::Uuid,
+    #[doc = "Pinned runtime catalog identifier."]
+    pub runtime_id: String,
+    #[doc = "Time customer code first started."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[doc = "Monotonic lifecycle version."]
+    pub state_version: i64,
+    #[doc = "Current lifecycle state."]
+    pub status: ExecutionJobStatus,
+    #[doc = "Hard execution timeout in seconds."]
+    pub timeout_seconds: i64,
+    #[doc = "Last aggregate update time."]
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl std::fmt::Display for ExecutionJobResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionJobResponse {
+    const LENGTH: usize = 12;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.active_attempt).into(),
+            if let Some(completed_at) = &self.completed_at {
+                format!("{:?}", completed_at).into()
+            } else {
+                String::new().into()
+            },
+            self.compute_profile_id.clone().into(),
+            format!("{:?}", self.created_at).into(),
+            if let Some(execution_ended_at) = &self.execution_ended_at {
+                format!("{:?}", execution_ended_at).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.id).into(),
+            self.runtime_id.clone().into(),
+            if let Some(started_at) = &self.started_at {
+                format!("{:?}", started_at).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.state_version).into(),
+            format!("{:?}", self.status).into(),
+            format!("{:?}", self.timeout_seconds).into(),
+            format!("{:?}", self.updated_at).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "active_attempt".into(),
+            "completed_at".into(),
+            "compute_profile_id".into(),
+            "created_at".into(),
+            "execution_ended_at".into(),
+            "id".into(),
+            "runtime_id".into(),
+            "started_at".into(),
+            "state_version".into(),
+            "status".into(),
+            "timeout_seconds".into(),
+            "updated_at".into(),
+        ]
+    }
+}
+
+#[doc = "A single page of results"]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionJobResponseResultsPage {
+    #[doc = "list of items on this page of results"]
+    pub items: Vec<ExecutionJobResponse>,
+    #[doc = "token used to fetch the next page of results (if any)"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_page: Option<String>,
+}
+
+impl std::fmt::Display for ExecutionJobResponseResultsPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "requests")]
+impl crate::types::paginate::Pagination for ExecutionJobResponseResultsPage {
+    type Item = ExecutionJobResponse;
+    fn has_more_pages(&self) -> bool {
+        self.next_page.is_some()
+    }
+
+    fn next_page_token(&self) -> Option<String> {
+        self.next_page.clone()
+    }
+
+    fn next_page(
+        &self,
+        req: reqwest::Request,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        self.next_page_with_param(req, "next_page")
+    }
+
+    fn next_page_with_param(
+        &self,
+        req: reqwest::Request,
+        page_param: &str,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        let mut req = req.try_clone().ok_or_else(|| {
+            crate::types::error::Error::InvalidRequest(format!(
+                "failed to clone request: {:?}",
+                req
+            ))
+        })?;
+        req.url_mut()
+            .query_pairs_mut()
+            .append_pair(page_param, self.next_page.as_deref().unwrap_or(""));
+        Ok(req)
+    }
+
+    fn items(&self) -> Vec<Self::Item> {
+        self.items.clone()
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionJobResponseResultsPage {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.items).into(),
+            if let Some(next_page) = &self.next_page {
+                format!("{:?}", next_page).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["items".into(), "next_page".into()]
+    }
+}
+
+#[doc = "Immutable customer-facing specification, excluding environment values and internal routing."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionJobSpecificationResponse {
+    #[doc = "Command and arguments."]
+    pub command: Vec<String>,
+    #[doc = "Pinned compute profile identifier."]
+    pub compute_profile_id: String,
+    #[doc = "Input manifest."]
+    pub inputs: Vec<ExecutionJobInput>,
+    #[doc = "Output manifest."]
+    pub outputs: Vec<ExecutionJobOutput>,
+    #[doc = "Pinned runtime identifier."]
+    pub runtime_id: String,
+    #[doc = "Execution timeout."]
+    pub timeout_seconds: i64,
+}
+
+impl std::fmt::Display for ExecutionJobSpecificationResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionJobSpecificationResponse {
+    const LENGTH: usize = 6;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.command).into(),
+            self.compute_profile_id.clone().into(),
+            format!("{:?}", self.inputs).into(),
+            format!("{:?}", self.outputs).into(),
+            self.runtime_id.clone().into(),
+            format!("{:?}", self.timeout_seconds).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "command".into(),
+            "compute_profile_id".into(),
+            "inputs".into(),
+            "outputs".into(),
+            "runtime_id".into(),
+            "timeout_seconds".into(),
+        ]
+    }
+}
+
+#[doc = "Customer-visible execution lifecycle state."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum ExecutionJobStatus {
+    #[doc = "Waiting for an orchestrator to claim the job."]
+    #[serde(rename = "queued")]
+    #[display("queued")]
+    Queued,
+    #[doc = "Allocating isolated compute and staging inputs."]
+    #[serde(rename = "provisioning")]
+    #[display("provisioning")]
+    Provisioning,
+    #[doc = "Customer code is running."]
+    #[serde(rename = "running")]
+    #[display("running")]
+    Running,
+    #[doc = "Cancellation has been requested and compute is being terminated."]
+    #[serde(rename = "canceling")]
+    #[display("canceling")]
+    Canceling,
+    #[doc = "Outputs, logs, and trusted usage are being finalized."]
+    #[serde(rename = "finalizing")]
+    #[display("finalizing")]
+    Finalizing,
+    #[doc = "The job was canceled."]
+    #[serde(rename = "canceled")]
+    #[display("canceled")]
+    Canceled,
+    #[doc = "The job exceeded its requested timeout."]
+    #[serde(rename = "timed_out")]
+    #[display("timed_out")]
+    TimedOut,
+    #[doc = "The command and output finalization succeeded."]
+    #[serde(rename = "succeeded")]
+    #[display("succeeded")]
+    Succeeded,
+    #[doc = "The job failed."]
+    #[serde(rename = "failed")]
+    #[display("failed")]
+    Failed,
+}
+
+#[doc = "Binary-safe log page with explicit availability and incomplete-tail evidence."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ExecutionLogResponse {
+    #[doc = "Whether a verified log manifest exists."]
+    pub available: bool,
+    #[doc = "Whether capture observed the tail (independent of cursor position)."]
+    pub complete: bool,
+    #[doc = "Base64 of the exact bytes; no lossy UTF-8 decoding."]
+    #[serde(rename = "data_base64")]
+    pub data_base_64: String,
+    #[doc = "Safe log capture or archival failure classification."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_code: Option<String>,
+    #[doc = "Offset for the next request."]
+    pub next_offset: u64,
+    #[doc = "Starting offset of this page."]
+    pub offset: u64,
+    #[doc = "Archival state, not execution state."]
+    pub state: String,
+    #[doc = "Total retained bytes, absent until a manifest exists."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stored_bytes: Option<u64>,
+    #[doc = "Selected stream."]
+    pub stream: ExecutionLogStream,
+    #[doc = "Whether bytes were omitted at the configured limit."]
+    pub truncated: bool,
+}
+
+impl std::fmt::Display for ExecutionLogResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ExecutionLogResponse {
+    const LENGTH: usize = 10;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.available).into(),
+            format!("{:?}", self.complete).into(),
+            self.data_base_64.clone().into(),
+            if let Some(failure_code) = &self.failure_code {
+                format!("{:?}", failure_code).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.next_offset).into(),
+            format!("{:?}", self.offset).into(),
+            self.state.clone().into(),
+            if let Some(stored_bytes) = &self.stored_bytes {
+                format!("{:?}", stored_bytes).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.stream).into(),
+            format!("{:?}", self.truncated).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "available".into(),
+            "complete".into(),
+            "data_base_64".into(),
+            "failure_code".into(),
+            "next_offset".into(),
+            "offset".into(),
+            "state".into(),
+            "stored_bytes".into(),
+            "stream".into(),
+            "truncated".into(),
+        ]
+    }
+}
+
+#[doc = "A retained binary stream; live tailing is not part of this protocol."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum ExecutionLogStream {
+    #[doc = "Standard output."]
+    #[serde(rename = "stdout")]
+    #[display("stdout")]
+    Stdout,
+    #[doc = "Standard error."]
+    #[serde(rename = "stderr")]
+    #[display("stderr")]
+    Stderr,
+}
+
 #[doc = "The response from the `Export` endpoint."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -10454,14 +11574,6 @@ pub enum Feature {
     #[serde(rename = "execution_jobs")]
     #[display("execution_jobs")]
     ExecutionJobs,
-    #[doc = "Enables the Z0006 lint, for converting to new face api syntax in Zoo Design Studio."]
-    #[serde(rename = "enable_z0006_lint")]
-    #[display("enable_z0006_lint")]
-    EnableZ0006Lint,
-    #[doc = "Enables the Factory portal."]
-    #[serde(rename = "factory_portal")]
-    #[display("factory_portal")]
-    FactoryPortal,
     #[doc = "Enables the authenticated hosted MCP proxy."]
     #[serde(rename = "hosted_mcp")]
     #[display("hosted_mcp")]
@@ -10474,10 +11586,6 @@ pub enum Feature {
     #[serde(rename = "org_dataset_reference_files")]
     #[display("org_dataset_reference_files")]
     OrgDatasetReferenceFiles,
-    #[doc = "KCL CEK machine executor."]
-    #[serde(rename = "kcl_cek_executor")]
-    #[display("kcl_cek_executor")]
-    KclCekExecutor,
     #[doc = "Immediately redirect to our Govcloud environment (zoogov.dev)."]
     #[serde(rename = "redirect_to_govcloud")]
     #[display("redirect_to_govcloud")]
@@ -11026,6 +12134,10 @@ pub enum FileExportFormat {
     #[serde(rename = "stl")]
     #[display("stl")]
     Stl,
+    #[doc = "The 3DM file format. <https://deepwiki.com/mcneel/rhino3dm/6.1-3dm-file-format>"]
+    #[serde(rename = "rhino")]
+    #[display("rhino")]
+    Rhino,
 }
 
 #[doc = "The valid types of source file formats."]
@@ -11095,6 +12207,10 @@ pub enum FileImportFormat {
     #[serde(rename = "stl")]
     #[display("stl")]
     Stl,
+    #[doc = "The 3DM file format. <https://deepwiki.com/mcneel/rhino3dm/6.1-3dm-file-format>"]
+    #[serde(rename = "rhino")]
+    #[display("rhino")]
+    Rhino,
 }
 
 #[doc = "A file mass result."]
@@ -11775,6 +12891,35 @@ impl tabled::Tabled for HandleMouseDragStart {
     }
 }
 
+#[doc = "Visibility of an object, or whether the requested object does not exist."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum HiddenState {
+    #[doc = "The object exists and is hidden."]
+    #[serde(rename = "hidden")]
+    #[display("hidden")]
+    Hidden,
+    #[doc = "The object exists and is visible."]
+    #[serde(rename = "visible")]
+    #[display("visible")]
+    Visible,
+    #[doc = "No object exists for the requested UUID."]
+    #[serde(rename = "no_such_object")]
+    #[display("no_such_object")]
+    NoSuchObject,
+}
+
 #[doc = "The response from the `HighlightSetEntities` endpoint."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -11896,6 +13041,31 @@ impl tabled::Tabled for IceServer {
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["credential".into(), "urls".into(), "username".into()]
     }
+}
+
+#[doc = "Supported set of sort modes for scanning by id only.\n\nCurrently, we only support scanning in ascending order."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum IdSortMode {
+    #[doc = "Sort in increasing order of \"id\"."]
+    #[serde(rename = "id_ascending")]
+    #[display("id_ascending")]
+    IdAscending,
+    #[doc = "Sort in decreasing order of \"id\","]
+    #[serde(rename = "id_descending")]
+    #[display("id_descending")]
+    IdDescending,
 }
 
 #[doc = "The source of an identity provider metadata descriptor."]
@@ -12163,6 +13333,14 @@ pub enum InputFormat3D {
     #[doc = "*ST**ereo**L**ithography format."]
     #[serde(rename = "stl")]
     Stl {
+        #[doc = "Co-ordinate system of input data.\n\nDefaults to the [KittyCAD co-ordinate system].\n\n[KittyCAD co-ordinate system]: ../coord/constant.KITTYCAD.html"]
+        coords: System,
+        #[doc = "The units of the input data.\n\nThis is very important for correct scaling and when calculating physics properties like mass, etc.\n\nDefaults to millimeters."]
+        units: UnitLength,
+    },
+    #[doc = "Rhino (3dm) file format"]
+    #[serde(rename = "rhino")]
+    Rhino {
         #[doc = "Co-ordinate system of input data.\n\nDefaults to the [KittyCAD co-ordinate system].\n\n[KittyCAD co-ordinate system]: ../coord/constant.KITTYCAD.html"]
         coords: System,
         #[doc = "The units of the input data.\n\nThis is very important for correct scaling and when calculating physics properties like mass, etc.\n\nDefaults to millimeters."]
@@ -13143,202 +14321,14 @@ impl tabled::Tabled for KclFile {
     }
 }
 
-#[doc = "A revision-fenced acknowledgement from the client that owns the project files."]
-#[derive(
-    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
-)]
-pub struct KclMigrationApplication {
-    #[doc = "Starts at zero. Each accepted state change increments it once."]
-    pub revision: u32,
-    #[doc = "Last reported state; not independent verification of local files."]
-    pub status: KclMigrationApplicationStatus,
-}
-
-impl std::fmt::Display for KclMigrationApplication {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
-        write!(
-            f,
-            "{}",
-            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
-        )
-    }
-}
-
-#[cfg(feature = "tabled")]
-impl tabled::Tabled for KclMigrationApplication {
-    const LENGTH: usize = 2;
-    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
-        vec![
-            format!("{:?}", self.revision).into(),
-            format!("{:?}", self.status).into(),
-        ]
-    }
-
-    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["revision".into(), "status".into()]
-    }
-}
-
-#[doc = "Client-reported application state, separate from conversion success."]
-#[derive(
-    serde :: Serialize,
-    serde :: Deserialize,
-    PartialEq,
-    Hash,
-    Debug,
-    Clone,
-    schemars :: JsonSchema,
-    parse_display :: FromStr,
-    parse_display :: Display,
-)]
-#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
-#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
-pub enum KclMigrationApplicationStatus {
-    #[doc = "The client has not confirmed application. API does not infer project state."]
-    #[serde(rename = "not_applied")]
-    #[display("not_applied")]
-    NotApplied,
-    #[doc = "The client reports completing the guarded project write (or redo)."]
-    #[serde(rename = "applied")]
-    #[display("applied")]
-    Applied,
-    #[doc = "The client reports undoing the migration."]
-    #[serde(rename = "undone")]
-    #[display("undone")]
-    Undone,
-}
-
-#[doc = "The restricted public migration connection never accepts ordinary prompts."]
-#[derive(
-    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
-)]
-#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
-#[serde(tag = "type")]
-pub enum KclMigrationClientMessage {
-    #[doc = "Authenticate the connection."]
-    #[serde(rename = "headers")]
-    Headers {
-        headers: std::collections::HashMap<String, String>,
-    },
-    #[doc = "Start or retrieve the same attempt after a delivery retry."]
-    #[serde(rename = "start")]
-    Start {
-        #[doc = "A complete, immutable input snapshot. It does not grant sponsorship itself."]
-        request: KclMigrationRequest,
-    },
-    #[doc = "Read an existing attempt without resuming it or changing its deadline."]
-    #[serde(rename = "status")]
-    Status {
-        #[doc = "A UUID usually v4 or v7"]
-        operation_id: uuid::Uuid,
-    },
-    #[doc = "Cancel an existing attempt. Cancellation is idempotent."]
-    #[serde(rename = "cancel")]
-    Cancel {
-        #[doc = "A UUID usually v4 or v7"]
-        operation_id: uuid::Uuid,
-    },
-    #[doc = "Read linked migration summaries, newest first, without loading or applying files."]
-    #[serde(rename = "history")]
-    History {
-        #[doc = "A UUID usually v4 or v7"]
-        conversation_id: uuid::Uuid,
-    },
-    #[doc = "Acknowledge a successful local apply/undo/redo. Does not execute or charge work."]
-    #[serde(rename = "application")]
-    Application {
-        #[doc = "The revision read before making the local change. Retrying is idempotent."]
-        expected_revision: u32,
-        #[doc = "A UUID usually v4 or v7"]
-        operation_id: uuid::Uuid,
-        #[doc = "Client-reported application state, separate from conversion success."]
-        status: KclMigrationApplicationStatus,
-    },
-    #[doc = "Application heartbeat."]
-    #[serde(rename = "ping")]
-    Ping {},
-}
-
-#[doc = "Read-only conversation entry. It contains no files, edits or provider checkpoints."]
-#[derive(
-    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
-)]
-pub struct KclMigrationHistoryEntry {
-    #[doc = "Place this entry after this ordinary prompt when replaying the conversation."]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub after_prompt_id: Option<uuid::Uuid>,
-    #[doc = "Most recent client acknowledgement."]
-    pub application: KclMigrationApplication,
-    #[doc = "Conversation that owns this entry."]
-    pub conversation_id: uuid::Uuid,
-    #[doc = "Admission time, used for chronological display."]
-    pub created_at: chrono::DateTime<chrono::Utc>,
-    #[doc = "Outcome summary for display and subsequent model context."]
-    pub detail: String,
-    #[doc = "Migration request ID. Use the status command to retrieve a candidate explicitly."]
-    pub operation_id: uuid::Uuid,
-    #[doc = "Persisted Copilot prompt, when this migration has a conversation transcript."]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prompt_id: Option<uuid::Uuid>,
-    #[doc = "Conversion outcome. Success alone does not mean files were applied."]
-    pub status: KclMigrationStatus,
-}
-
-impl std::fmt::Display for KclMigrationHistoryEntry {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
-        write!(
-            f,
-            "{}",
-            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
-        )
-    }
-}
-
-#[cfg(feature = "tabled")]
-impl tabled::Tabled for KclMigrationHistoryEntry {
-    const LENGTH: usize = 8;
-    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
-        vec![
-            if let Some(after_prompt_id) = &self.after_prompt_id {
-                format!("{:?}", after_prompt_id).into()
-            } else {
-                String::new().into()
-            },
-            format!("{:?}", self.application).into(),
-            format!("{:?}", self.conversation_id).into(),
-            format!("{:?}", self.created_at).into(),
-            self.detail.clone().into(),
-            format!("{:?}", self.operation_id).into(),
-            if let Some(prompt_id) = &self.prompt_id {
-                format!("{:?}", prompt_id).into()
-            } else {
-                String::new().into()
-            },
-            format!("{:?}", self.status).into(),
-        ]
-    }
-
-    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec![
-            "after_prompt_id".into(),
-            "application".into(),
-            "conversation_id".into(),
-            "created_at".into(),
-            "detail".into(),
-            "operation_id".into(),
-            "prompt_id".into(),
-            "status".into(),
-        ]
-    }
-}
-
 #[doc = "Persisted operation state, safe to retrieve again without starting new work."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct KclMigrationOperation {
-    #[doc = "Original deadline, including preparation and validation. Never extended."]
-    pub deadline: chrono::DateTime<chrono::Utc>,
+    #[doc = "Admission setup expiry, cleared before Copilot execution begins."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<chrono::DateTime<chrono::Utc>>,
     #[doc = "Same idempotency key supplied by the initiating client."]
     pub id: uuid::Uuid,
     #[doc = "Original project revision captured for this attempt."]
@@ -13367,7 +14357,11 @@ impl tabled::Tabled for KclMigrationOperation {
     const LENGTH: usize = 6;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
-            format!("{:?}", self.deadline).into(),
+            if let Some(deadline) = &self.deadline {
+                format!("{:?}", deadline).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.id).into(),
             format!("{:?}", self.project_snapshot).into(),
             if let Some(result) = &self.result {
@@ -13519,50 +14513,6 @@ impl tabled::Tabled for KclMigrationResult {
     }
 }
 
-#[doc = "Public responses never contain ordinary auto-applying tool results."]
-#[derive(
-    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
-)]
-#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
-#[serde(tag = "type")]
-pub enum KclMigrationServerMessage {
-    #[doc = "Current durable state, including a reviewable candidate when successful."]
-    #[serde(rename = "operation")]
-    Operation {
-        #[doc = "Persisted operation state, safe to retrieve again without starting new work."]
-        operation: KclMigrationOperation,
-    },
-    #[doc = "Best-effort, display-only progress on the execution connection. Only text, informational and supported reasoning messages are forwarded; candidate edits are returned solely in a validated terminal operation."]
-    #[serde(rename = "progress")]
-    Progress {
-        #[doc = "Existing Copilot display message. Never dispatch it as a project edit."]
-        message: MlCopilotServerMessage,
-        #[doc = "The initiating request ID, used to keep progress with its migration."]
-        operation_id: uuid::Uuid,
-    },
-    #[doc = "Read-only history; never route these entries through file-edit handlers."]
-    #[serde(rename = "history")]
-    History {
-        #[doc = "A UUID usually v4 or v7"]
-        conversation_id: uuid::Uuid,
-        entries: Vec<KclMigrationHistoryEntry>,
-    },
-    #[doc = "Current durable application acknowledgement."]
-    #[serde(rename = "application")]
-    Application {
-        #[doc = "A revision-fenced acknowledgement from the client that owns the project files."]
-        application: KclMigrationApplication,
-        #[doc = "A UUID usually v4 or v7"]
-        operation_id: uuid::Uuid,
-    },
-    #[doc = "A rejected request, without starting or charging for work."]
-    #[serde(rename = "error")]
-    Error { detail: String },
-    #[doc = "Heartbeat response."]
-    #[serde(rename = "pong")]
-    Pong {},
-}
-
 #[doc = "Durable state of a migration attempt."]
 #[derive(
     serde :: Serialize,
@@ -13582,7 +14532,7 @@ pub enum KclMigrationStatus {
     #[serde(rename = "running")]
     #[display("running")]
     Running,
-    #[doc = "Conversion and final validation succeeded. Copilot delivers edits live; the legacy endpoint returns a candidate for separate application."]
+    #[doc = "Conversion and final validation succeeded. Copilot delivers edits live."]
     #[serde(rename = "succeeded")]
     #[display("succeeded")]
     Succeeded,
@@ -13590,7 +14540,7 @@ pub enum KclMigrationStatus {
     #[serde(rename = "failed")]
     #[display("failed")]
     Failed,
-    #[doc = "The original execution deadline expired."]
+    #[doc = "Admission setup expired before execution could begin."]
     #[serde(rename = "timed_out")]
     #[display("timed_out")]
     TimedOut,
@@ -13633,7 +14583,7 @@ pub enum KclMigrationTarget {
     Three0,
 }
 
-#[doc = "Evidence required before a candidate may be returned as successful."]
+#[doc = "Evidence required before a migration may be reported as successful."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
@@ -14658,16 +15608,6 @@ pub enum MlCopilotClientMessage {
         #[doc = "Complete original project. API binds it to the active conversation; a supplied conversation ID must match that conversation."]
         request: KclMigrationRequest,
     },
-    #[doc = "Retained for wire compatibility; Copilot rejects separate application reports because migration edits use ordinary project Undo."]
-    #[serde(rename = "kcl_migration_application")]
-    KclMigrationApplication {
-        #[doc = "Last acknowledged revision. Retrying the same change is idempotent."]
-        expected_revision: u32,
-        #[doc = "Migration request ID, independent of the connection and prompt IDs."]
-        operation_id: uuid::Uuid,
-        #[doc = "Client-reported project state."]
-        status: KclMigrationApplicationStatus,
-    },
     #[doc = "Request persisted attachments from conversation history over the active websocket."]
     #[serde(rename = "fetch_attachments")]
     FetchAttachments {
@@ -15098,19 +16038,11 @@ pub enum MlCopilotServerMessage {
         #[doc = "Whether reconnecting without an external account change can help."]
         retryable: bool,
     },
-    #[doc = "API-owned migration state. Candidate files are released only after API validates and stores the worker result. Replaying conversation history must not apply these files again."]
+    #[doc = "API-owned migration state for an existing attempt. Edits use ordinary Copilot delivery; replaying this state must not apply them again."]
     #[serde(rename = "kcl_migration_operation")]
     KclMigrationOperation {
         #[doc = "Durable migration outcome and the source snapshot it was based on."]
         operation: KclMigrationOperation,
-    },
-    #[doc = "Retained for wire compatibility; live Copilot migrations do not emit it."]
-    #[serde(rename = "kcl_migration_application")]
-    KclMigrationApplication {
-        #[doc = "Accepted state and revision for subsequent acknowledgements."]
-        application: KclMigrationApplication,
-        #[doc = "Migration request ID."]
-        operation_id: uuid::Uuid,
     },
     #[doc = "Log / banner text."]
     #[serde(rename = "info")]
@@ -15178,6 +16110,9 @@ pub enum MlCopilotServerMessage {
     #[doc = "Assistant reasoning / chain-of-thought (if you expose it)."]
     #[serde(rename = "reasoning")]
     Reasoning(ReasoningMessage),
+    #[doc = "User-facing progress, separate from model reasoning."]
+    #[serde(rename = "activity")]
+    Activity(serde_json::Value),
     #[doc = "Backend-only request for API to reload client attachments from storage.\n\nAPI handles this message internally and responds upstream with `MlCopilotClientMessage::AttachmentResponse`; it is not forwarded to the browser."]
     #[serde(rename = "request_attachments")]
     RequestAttachments {
@@ -16209,6 +17144,9 @@ pub enum ModelingCmd {
     #[doc = "Export the scene to a file.\n\nThe response is a MsgPack-encoded message in a WebSocket binary frame."]
     #[serde(rename = "export3d")]
     Export3D {
+        #[doc = "Optional compression for the binary response. Defaults to uncompressed."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        compression: Option<CompressionType>,
         #[doc = "IDs of the entities to be exported. If this is empty, then all entities are exported."]
         entity_ids: Vec<uuid::Uuid>,
         #[doc = "The file format to export to."]
@@ -16520,6 +17458,12 @@ pub enum ModelingCmd {
         hidden: bool,
         #[doc = "Which object to change"]
         object_id: uuid::Uuid,
+    },
+    #[doc = "Query whether each object is hidden, preserving input order. Missing objects are reported as `no_such_object` in the response."]
+    #[serde(rename = "object_is_hidden")]
+    ObjectIsHidden {
+        #[doc = "The IDs of the objects to query. Order and duplicates are preserved. An empty list returns an empty result."]
+        object_ids: Vec<uuid::Uuid>,
     },
     #[doc = "Bring an object to the front of the scene"]
     #[serde(rename = "object_bring_to_front")]
@@ -18329,6 +19273,37 @@ impl tabled::Tabled for ObjectBringToFront {
     }
 }
 
+#[doc = "The response from the `ObjectIsHidden` endpoint."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ObjectIsHidden {
+    #[doc = "The hidden or missing-object state of each UUID, in the same order as `object_ids`. Contains one entry per requested ID, including duplicates."]
+    pub hidden: Vec<HiddenState>,
+}
+
+impl std::fmt::Display for ObjectIsHidden {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ObjectIsHidden {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.hidden).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["hidden".into()]
+    }
+}
+
 #[doc = "The response from the `ObjectSetMaterialParamsPbr` endpoint."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -18595,6 +19570,11 @@ pub enum OkModelingCmdResponse {
     ObjectVisible {
         #[doc = "The response from the `ObjectVisible` endpoint."]
         data: ObjectVisible,
+    },
+    #[serde(rename = "object_is_hidden")]
+    ObjectIsHidden {
+        #[doc = "The response from the `ObjectIsHidden` endpoint."]
+        data: ObjectIsHidden,
     },
     #[serde(rename = "object_bring_to_front")]
     ObjectBringToFront {
@@ -21214,6 +22194,14 @@ pub enum OutputFormat3D {
         #[doc = "Export length unit.\n\nDefaults to millimeters."]
         units: UnitLength,
     },
+    #[doc = "Rhino (3dm) file format"]
+    #[serde(rename = "rhino")]
+    Rhino {
+        #[doc = "Co-ordinate system of output data.\n\nDefaults to the [KittyCAD co-ordinate system].\n\n[KittyCAD co-ordinate system]: ../coord/constant.KITTYCAD.html"]
+        coords: System,
+        #[doc = "Export length unit.\n\nDefaults to millimeters."]
+        units: UnitLength,
+    },
 }
 
 #[doc = "The path component command type (within a Path)"]
@@ -21789,14 +22777,17 @@ impl tabled::Tabled for PaymentMethodCardChecks {
     }
 }
 
-#[doc = "A single page of results"]
+#[doc = "A single page of payment methods and the default selected for this traversal."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct PaymentMethodResultsPage {
-    #[doc = "list of items on this page of results"]
+    #[doc = "The valid default card's ID when the first page was fetched, or null if none."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_payment_method_id: Option<String>,
+    #[doc = "List of items on this page of results."]
     pub items: Vec<PaymentMethod>,
-    #[doc = "token used to fetch the next page of results (if any)"]
+    #[doc = "Token used to fetch the next page of results (if any)."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_page: Option<String>,
 }
@@ -21853,9 +22844,14 @@ impl crate::types::paginate::Pagination for PaymentMethodResultsPage {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for PaymentMethodResultsPage {
-    const LENGTH: usize = 2;
+    const LENGTH: usize = 3;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
+            if let Some(default_payment_method_id) = &self.default_payment_method_id {
+                format!("{:?}", default_payment_method_id).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.items).into(),
             if let Some(next_page) = &self.next_page {
                 format!("{:?}", next_page).into()
@@ -21866,7 +22862,11 @@ impl tabled::Tabled for PaymentMethodResultsPage {
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["items".into(), "next_page".into()]
+        vec![
+            "default_payment_method_id".into(),
+            "items".into(),
+            "next_page".into(),
+        ]
     }
 }
 
@@ -30668,6 +31668,100 @@ impl tabled::Tabled for UpdateProjectLibraryRequest {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["expected_revision".into(), "library_id".into()]
+    }
+}
+
+#[doc = "Request payload for replacing a user-owned project."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct UpdateProjectRequest {
+    #[doc = "Selected submission categories for the project. New assignments must be active; updates may retain already assigned inactive categories."]
+    #[serde(default)]
+    pub category_ids: Vec<uuid::Uuid>,
+    #[doc = "Relative paths intentionally omitted from this whole-project replacement.\n\nWhen present, this must exactly match the non-preview files removed from the currently acknowledged project version."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_paths: Option<Vec<String>>,
+    #[doc = "User-facing description for the new project."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[doc = "Relative project path matching an uploaded filename. Must be nonblank and cannot contain `..`."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entrypoint_path: Option<String>,
+    #[doc = "Optional optimistic concurrency token from the last project response."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_revision: Option<String>,
+    #[doc = "Optional destination library for a new project. Omitted or null leaves the project unassigned."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library_id: Option<uuid::Uuid>,
+    #[doc = "Owner-controlled publication state.\n\nOn creation, omit or send null to start private. Replacement preserves the existing state."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publication_status: Option<PublicationStatus>,
+    #[doc = "User-facing title. Must contain at least one non-whitespace character."]
+    pub title: String,
+}
+
+impl std::fmt::Display for UpdateProjectRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for UpdateProjectRequest {
+    const LENGTH: usize = 8;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.category_ids).into(),
+            if let Some(deleted_paths) = &self.deleted_paths {
+                format!("{:?}", deleted_paths).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(description) = &self.description {
+                format!("{:?}", description).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(entrypoint_path) = &self.entrypoint_path {
+                format!("{:?}", entrypoint_path).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(expected_revision) = &self.expected_revision {
+                format!("{:?}", expected_revision).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(library_id) = &self.library_id {
+                format!("{:?}", library_id).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(publication_status) = &self.publication_status {
+                format!("{:?}", publication_status).into()
+            } else {
+                String::new().into()
+            },
+            self.title.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "category_ids".into(),
+            "deleted_paths".into(),
+            "description".into(),
+            "entrypoint_path".into(),
+            "expected_revision".into(),
+            "library_id".into(),
+            "publication_status".into(),
+            "title".into(),
+        ]
     }
 }
 

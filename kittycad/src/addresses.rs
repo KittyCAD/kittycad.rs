@@ -343,6 +343,37 @@ impl Addresses {
         }
     }
 
+    #[doc = "Check a US delivery address through EasyPost without saving it.\n\nAvailable to authenticated users for both personal and organization destinations. Returns status=verified and corrected postal fields, or status=invalid and validation errors. Keep the customer's contact information when saving the confirmed postal destination.\n\n```rust,no_run\nasync fn example_addresses_verify_user_address() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::AddressVerificationResponse = client\n        .addresses()\n        .verify_user_address(&kittycad::types::AddressContent {\n            contact: Some(kittycad::types::AddressContact {\n                company: Some(\"some-string\".to_string()),\n                phone: Some(\"some-string\".to_string()),\n                recipient: Some(\"some-string\".to_string()),\n            }),\n            postal: kittycad::types::AddressDetails {\n                city: Some(\"some-string\".to_string()),\n                country: \"some-string\".to_string(),\n                state: Some(\"some-string\".to_string()),\n                street_1: Some(\"some-string\".to_string()),\n                street_2: Some(\"some-string\".to_string()),\n                zip: Some(\"some-string\".to_string()),\n            },\n        })\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn verify_user_address<'a>(
+        &'a self,
+        body: &crate::types::AddressContent,
+    ) -> Result<crate::types::AddressVerificationResponse, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::POST,
+            format!("{}/{}", self.client.base_url, "user/address-verifications"),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
     #[doc = "List your saved addresses, including the current billing address.\n\nOne-off and \
              archived cards are omitted. Billing cards may contain incomplete historical details \
              and use the payment endpoints for edits. Follow next_page with page_token to read the \
