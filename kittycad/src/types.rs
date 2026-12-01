@@ -14842,9 +14842,7 @@ impl tabled::Tabled for KclMigrationRequest {
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct KclMigrationResult {
-    #[doc = "Confirmed rejection or failure before conversion started. Only unsuccessful attempts \
-             may set this; API excludes them from the daily attempt allowance. Missing evidence \
-             defaults to counting the attempt."]
+    #[doc = "The worker confirmed that conversion never started. Defaults to false."]
     #[serde(default)]
     pub conversion_not_started: bool,
     #[doc = "User-facing outcome or failure explanation."]
