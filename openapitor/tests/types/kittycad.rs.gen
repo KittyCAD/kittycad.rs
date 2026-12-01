@@ -5357,6 +5357,37 @@ pub enum CompressionType {
     Zstd,
 }
 
+#[doc = "The response from the `ComputeOrthographicProjection` command."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ComputeOrthographicProjection {
+    #[doc = "Bounded curves in projection-local coordinates, with lengths in millimeters. Curve ordering is not a persistent identity. An empty list is valid."]
+    pub curves: Vec<ProjectionCurve>,
+}
+
+impl std::fmt::Display for ComputeOrthographicProjection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ComputeOrthographicProjection {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.curves).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["curves".into()]
+    }
+}
+
 #[doc = "A conversation composed of many ML prompts."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -8991,6 +9022,10 @@ pub enum ErrorCode {
     #[serde(rename = "auth_token_invalid")]
     #[display("auth_token_invalid")]
     AuthTokenInvalid,
+    #[doc = "This account or organization lacks access to the requested feature."]
+    #[serde(rename = "feature_disabled")]
+    #[display("feature_disabled")]
+    FeatureDisabled,
     #[doc = "Client sent invalid JSON."]
     #[serde(rename = "invalid_json")]
     #[display("invalid_json")]
@@ -9962,6 +9997,16 @@ impl tabled::Tabled for Export3D {
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["files".into()]
     }
+}
+
+#[doc = "Formats accepted by the `Export3d` modeling command."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum Export3DFormat {
+    OutputFormat3D(OutputFormat3D),
+    KclExportFormat(KclExportFormat),
 }
 
 #[doc = "A file to be exported to the client."]
@@ -11646,6 +11691,10 @@ pub enum Feature {
     #[serde(rename = "sketch_experimental_features")]
     #[display("sketch_experimental_features")]
     SketchExperimentalFeatures,
+    #[doc = "Enables exporting KCL projects as native SolidWorks parts."]
+    #[serde(rename = "solidworks_export")]
+    #[display("solidworks_export")]
+    SolidworksExport,
     #[doc = "Enables Zookeeper Pro mode access in ML Copilot."]
     #[serde(rename = "zookeeper_pro_mode")]
     #[display("zookeeper_pro_mode")]
@@ -14278,6 +14327,68 @@ impl tabled::Tabled for KclCodeCompletionResponse {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["completions".into()]
+    }
+}
+
+#[derive(
+    Default,
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum Type {
+    #[serde(rename = "sldprt")]
+    #[display("sldprt")]
+    #[default]
+    Sldprt,
+}
+
+#[doc = "SolidWorks part (`.sldprt`). Requires `Export3d.kcl_source`."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct KclExportFormat {
+    #[doc = "Fallback unit for source without an explicit default length unit."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_length_unit: Option<UnitLength>,
+    #[serde(rename = "type")]
+    pub type_: Type,
+}
+
+impl std::fmt::Display for KclExportFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for KclExportFormat {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(default_length_unit) = &self.default_length_unit {
+                format!("{:?}", default_length_unit).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.type_).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["default_length_unit".into(), "type_".into()]
     }
 }
 
@@ -17150,8 +17261,8 @@ pub enum ModelingCmd {
         #[doc = "IDs of the entities to be exported. If this is empty, then all entities are exported."]
         entity_ids: Vec<uuid::Uuid>,
         #[doc = "The file format to export to."]
-        format: OutputFormat3D,
-        #[doc = "KCL source to embed in formats that support source metadata."]
+        format: Export3DFormat,
+        #[doc = "KCL source to embed or use for native exports. Required for native KCL formats."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kcl_source: Option<KclProject>,
     },
@@ -17874,6 +17985,23 @@ pub enum ModelingCmd {
         points: Vec<Point3D>,
         #[doc = "If true: the projected points are returned in the plane_id's coordinate sysetm. else: the projected points are returned in the world coordinate system."]
         use_plane_coords: bool,
+    },
+    #[doc = "Compute an orthographic projection of one body without creating scene entities.\n\nThe engine computes silhouettes and visibility; the client owns drawing layout, styling, picking, and conversion of source topology into KCL references. Returned lengths are in millimeters, independent of the session's length unit. The viewer is on the positive `frame.x_axis × frame.y_axis` side looking along the negative normal."]
+    #[serde(rename = "compute_orthographic_projection")]
+    ComputeOrthographicProjection {
+        #[doc = "Model-space projection frame. Sheet placement and drawing scale are client concerns."]
+        frame: PlanarFrame,
+        #[doc = "Hidden-line inclusion mode. If omitted, hidden curves are included."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hidden_lines: Option<ProjectionHiddenLineMode>,
+        #[doc = "UUID of the BREP body to project. Other scene bodies do not occlude it."]
+        object_id: uuid::Uuid,
+        #[doc = "Silhouette sampling resolution. Must be at least 2; defaults to 19."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resolution: Option<u32>,
+        #[doc = "Positive finite geometric tolerance in millimeters. Defaults to 0.00001."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tolerance: Option<f64>,
     },
     #[doc = "Take a snapshot of the current view."]
     #[serde(rename = "take_snapshot")]
@@ -19981,6 +20109,11 @@ pub enum OkModelingCmdResponse {
         #[doc = "The response from the `ProjectPointsToPlane` command."]
         data: ProjectPointsToPlane,
     },
+    #[serde(rename = "compute_orthographic_projection")]
+    ComputeOrthographicProjection {
+        #[doc = "The response from the `ComputeOrthographicProjection` command."]
+        data: ComputeOrthographicProjection,
+    },
     #[serde(rename = "curve_get_type")]
     CurveGetType {
         #[doc = "The response from the `CurveGetType` command."]
@@ -22056,7 +22189,7 @@ impl tabled::Tabled for OutputFile {
 )]
 #[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 #[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
-pub enum Type {
+pub enum OutputFormat2DType {
     #[serde(rename = "dxf")]
     #[display("dxf")]
     #[default]
@@ -22072,7 +22205,7 @@ pub struct OutputFormat2D {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage: Option<DxfStorage>,
     #[serde(rename = "type")]
-    pub type_: Type,
+    pub type_: OutputFormat2DType,
 }
 
 impl std::fmt::Display for OutputFormat2D {
@@ -22119,6 +22252,9 @@ pub enum OutputFormat3D {
         created: Option<chrono::DateTime<chrono::Utc>>,
         #[doc = "Specifies which kind of FBX will be exported."]
         storage: FbxStorage,
+        #[doc = "Settings used when generating a mesh from CAD surfaces."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tessellation: Option<TessellationOptions>,
     },
     #[doc = "glTF 2.0. We refer to this as glTF since that is how our customers refer to it, although by default it will be in binary format and thus technically (glb). If you prefer ASCII output, you can set that option for the export."]
     #[serde(rename = "gltf")]
@@ -22136,6 +22272,9 @@ pub enum OutputFormat3D {
         #[doc = "Specifies which kind of glTF 2.0 will be exported."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         storage: Option<GltfStorage>,
+        #[doc = "Tessellation to use when this export needs to generate a display mesh."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tessellation: Option<TessellationOptions>,
         #[doc = "Named views in the scene."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         views: Option<std::collections::HashMap<String, NamedView>>,
@@ -22145,6 +22284,9 @@ pub enum OutputFormat3D {
     Obj {
         #[doc = "Co-ordinate system of output data.\n\nDefaults to the [KittyCAD co-ordinate system].\n\n[KittyCAD co-ordinate system]: ../coord/constant.KITTYCAD.html"]
         coords: System,
+        #[doc = "Settings used when generating a mesh from CAD surfaces."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tessellation: Option<TessellationOptions>,
         #[doc = "Export length unit.\n\nDefaults to millimeters."]
         units: UnitLength,
     },
@@ -22157,6 +22299,9 @@ pub enum OutputFormat3D {
         selection: Selection,
         #[doc = "The storage for the output PLY file."]
         storage: PlyStorage,
+        #[doc = "Settings used when generating a mesh from CAD surfaces."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tessellation: Option<TessellationOptions>,
         #[doc = "Export length unit.\n\nDefaults to millimeters."]
         units: UnitLength,
     },
@@ -22191,6 +22336,9 @@ pub enum OutputFormat3D {
         selection: Selection,
         #[doc = "Export storage."]
         storage: StlStorage,
+        #[doc = "Settings used when generating a mesh from CAD surfaces."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tessellation: Option<TessellationOptions>,
         #[doc = "Export length unit.\n\nDefaults to millimeters."]
         units: UnitLength,
     },
@@ -23072,6 +23220,45 @@ impl tabled::Tabled for PlanStep {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["edit_instructions".into(), "filepath_to_edit".into()]
+    }
+}
+
+#[doc = "An oriented planar coordinate frame in model space.\n\nThe axes must be finite, orthogonal unit vectors. The right-handed normal is `x_axis × y_axis`. A world point `p` has planar coordinates `(dot(p - origin, x_axis), dot(p - origin, y_axis))`."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct PlanarFrame {
+    #[doc = "Finite origin in the session's current length unit."]
+    pub origin: Point3D,
+    #[doc = "Dimensionless unit vector for the frame's positive X direction."]
+    pub x_axis: Point3D,
+    #[doc = "Dimensionless unit vector for the frame's positive Y direction."]
+    pub y_axis: Point3D,
+}
+
+impl std::fmt::Display for PlanarFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for PlanarFrame {
+    const LENGTH: usize = 3;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.origin).into(),
+            format!("{:?}", self.x_axis).into(),
+            format!("{:?}", self.y_axis).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["origin".into(), "x_axis".into(), "y_axis".into()]
     }
 }
 
@@ -24857,6 +25044,179 @@ pub enum Projection {
     #[doc = "Perspective projection."]
     #[serde(rename = "perspective")]
     Perspective {},
+}
+
+#[doc = "A projected curve with geometry, visibility, and source provenance."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ProjectionCurve {
+    #[doc = "Bounded 2D geometry."]
+    pub geometry: ProjectionCurveGeometry,
+    #[doc = "Index of the split segment within its source section or silhouette. Response-local only; clients can use array positions for picking IDs."]
+    pub segment_index: u32,
+    #[doc = "Source topology/provenance."]
+    pub source: ProjectionCurveSource,
+    #[doc = "Visible or hidden line classification."]
+    pub visibility: ProjectionCurveVisibility,
+}
+
+impl std::fmt::Display for ProjectionCurve {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ProjectionCurve {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.geometry).into(),
+            format!("{:?}", self.segment_index).into(),
+            format!("{:?}", self.source).into(),
+            format!("{:?}", self.visibility).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "geometry".into(),
+            "segment_index".into(),
+            "source".into(),
+            "visibility".into(),
+        ]
+    }
+}
+
+#[doc = "Bounded 2D geometry of a projected curve."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+#[serde(tag = "type")]
+pub enum ProjectionCurveGeometry {
+    #[doc = "Bounded line segment."]
+    #[serde(rename = "line")]
+    Line {
+        #[doc = "End point in local 2D coordinates."]
+        end: Point2D,
+        #[doc = "Start point in local 2D coordinates."]
+        start: Point2D,
+    },
+    #[doc = "Bounded circular arc."]
+    #[serde(rename = "circular_arc")]
+    CircularArc {
+        #[doc = "End angle in radians measured from local +X towards +Y."]
+        end_angle: f64,
+        #[doc = "Arc center in local 2D coordinates."]
+        origin: Point2D,
+        #[doc = "Positive arc radius in the same length unit as the center."]
+        radius: f64,
+        #[doc = "Start angle in radians measured from local +X towards +Y."]
+        start_angle: f64,
+        #[doc = "Direction of traversal from start_angle to end_angle. Defaults to counterclockwise. A full circle has an angular sweep of 2 pi; equal angles mean zero sweep."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        winding: Option<Winding>,
+    },
+    #[doc = "Bounded NURBS curve."]
+    #[serde(rename = "nurbs")]
+    Nurbs {
+        #[doc = "Non-homogeneous control points in local 2D coordinates."]
+        control_points: Vec<Point2D>,
+        #[doc = "Full nondecreasing knot vector, with `control_points.len() + order` entries. The active domain is `[knot_vector[order - 1], knot_vector[control_points.len()]]`."]
+        knot_vector: Vec<f64>,
+        #[doc = "NURBS order (degree + 1), at least 2 and at most the control point count."]
+        order: u32,
+        #[doc = "Positive weights, one per control point. Empty means all weights are 1."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weights: Option<Vec<f64>>,
+    },
+}
+
+#[doc = "Source topology and projection-local identification of a curve.\n\nTopology indices address the body in the request, using the same BREP indices as `EntityGetPrimitiveIndex`. UUIDs identify topology in the current execution; clients use the artifact graph and KCL Face/Edge APIs to author references. Section, silhouette, and segment indices distinguish derived geometry within this projection result. They are not guaranteed stable after model/view edits or across engine versions, and must not be persisted as durable selectors."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+#[serde(tag = "type")]
+pub enum ProjectionCurveSource {
+    #[doc = "Projection of a BREP edge."]
+    #[serde(rename = "edge")]
+    Edge {
+        #[doc = "Source edge UUID when available in the current execution."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        edge_id: Option<uuid::Uuid>,
+        #[doc = "Source edge index on the requested body; always available."]
+        edge_index: u32,
+        #[doc = "Section of this edge split where it crosses the view tangent condition."]
+        section_index: u32,
+    },
+    #[doc = "View-dependent silhouette generated from a BREP face."]
+    #[serde(rename = "silhouette")]
+    Silhouette {
+        #[doc = "Source face UUID when available in the current execution."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        face_id: Option<uuid::Uuid>,
+        #[doc = "Source face index on the requested body; always available."]
+        face_index: u32,
+        #[doc = "Distinct silhouette component of this face in this projection."]
+        silhouette_index: u32,
+    },
+}
+
+#[doc = "Visibility classification for a projected drawing curve."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum ProjectionCurveVisibility {
+    #[doc = "Visible in the requested projection."]
+    #[serde(rename = "visible")]
+    #[display("visible")]
+    Visible,
+    #[doc = "Hidden behind other projected model geometry."]
+    #[serde(rename = "hidden")]
+    #[display("hidden")]
+    Hidden,
+}
+
+#[doc = "Controls whether hidden projected curves are included in a projection response."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum ProjectionHiddenLineMode {
+    #[doc = "Return only visible projected curves."]
+    #[serde(rename = "visible_only")]
+    #[display("visible_only")]
+    VisibleOnly,
+    #[doc = "Return visible and hidden projected curves."]
+    #[serde(rename = "include_hidden")]
+    #[display("include_hidden")]
+    IncludeHidden,
 }
 
 #[doc = "The data for subscribing a user to the newsletter."]
@@ -28760,6 +29120,67 @@ impl tabled::Tabled for TakeSnapshot {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["contents".into()]
+    }
+}
+
+#[doc = "Selects the purpose of the generated mesh."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum TessellationMode {
+    #[doc = "Generate a mesh for visualization."]
+    #[serde(rename = "visual")]
+    #[display("visual")]
+    Visual,
+    #[doc = "Generate a mesh with the accurate tessellation settings."]
+    #[serde(rename = "accurate")]
+    #[display("accurate")]
+    Accurate,
+}
+
+#[doc = "Controls mesh generation for mesh exports."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct TessellationOptions {
+    #[doc = "Tessellation mode. Defaults to accurate."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<TessellationMode>,
+}
+
+impl std::fmt::Display for TessellationOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for TessellationOptions {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![if let Some(mode) = &self.mode {
+            format!("{:?}", mode).into()
+        } else {
+            String::new().into()
+        }]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["mode".into()]
     }
 }
 
@@ -32947,6 +33368,31 @@ impl tabled::Tabled for WebsiteSupportForm {
             "phone".into(),
         ]
     }
+}
+
+#[doc = "Direction of traversal around a planar curve, viewed from its positive normal."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum Winding {
+    #[doc = "Traverse counterclockwise, from local +X towards +Y."]
+    #[serde(rename = "counterclockwise")]
+    #[display("counterclockwise")]
+    Counterclockwise,
+    #[doc = "Traverse clockwise, from local +X towards -Y."]
+    #[serde(rename = "clockwise")]
+    #[display("clockwise")]
+    Clockwise,
 }
 
 #[derive(
