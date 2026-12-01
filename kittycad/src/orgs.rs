@@ -528,18 +528,15 @@ impl Orgs {
     }
 
     #[doc = "Bulk-download KCL outputs for successful dataset conversions.\n\n**Parameters:**\n\n- \
-             `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
-             std::str::FromStr;\nasync fn example_orgs_download_dataset_successful_kcl_bulk() -> \
-             anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
-             result: bytes::Bytes = client\n        .orgs()\n        \
-             .download_dataset_successful_kcl_bulk(uuid::Uuid::from_str(\n            \
-             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
-             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+             `id: uuid::Uuid`: The identifier. (required)\n\nReturns the successful HTTP response \
+             without reading its body. Inspect `headers()` for metadata such as \
+             `Content-Disposition`, then use `bytes()` or `chunk()` to read the download. \
+             Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn download_dataset_successful_kcl_bulk<'a>(
+    pub async fn download_dataset_successful_kcl_bulk_with_response<'a>(
         &'a self,
         id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -552,7 +549,7 @@ impl Orgs {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -560,6 +557,26 @@ impl Orgs {
                 status,
             })
         }
+    }
+
+    #[doc = "Bulk-download KCL outputs for successful dataset conversions.\n\n**Parameters:**\n\n- \
+             `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
+             std::str::FromStr;\nasync fn example_orgs_download_dataset_successful_kcl_bulk() -> \
+             anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let \
+             result: bytes::Bytes = client\n        .orgs()\n        \
+             .download_dataset_successful_kcl_bulk(uuid::Uuid::from_str(\n            \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use [`download_dataset_successful_kcl_bulk_with_response`](Self::download_dataset_successful_kcl_bulk_with_response)."]
+    #[tracing::instrument]
+    pub async fn download_dataset_successful_kcl_bulk<'a>(
+        &'a self,
+        id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self
+            .download_dataset_successful_kcl_bulk_with_response(id)
+            .await?;
+        Ok(resp.bytes().await?)
     }
 
     #[doc = "List the file conversions that have been processed for a given dataset owned by the caller's org.\n\nThis endpoint returns lightweight conversion summaries only (including `phase`), and intentionally omits converted KCL output and snapshot image payloads for speed. Use the optional `filter` query parameter to filter results (example: `?filter=status:success`). Use `q` to search by conversion id or file path and `phase` to narrow the pipeline stage.\n\n**Parameters:**\n\n- `filter: Option<String>`: Optional filter string for conversions (example: `status:success`).\n- `id: uuid::Uuid`: The identifier. (required)\n- `limit: Option<u32>`: Maximum number of items returned by a single call\n- `page_token: Option<String>`: Token returned by previous call to retrieve the subsequent page\n- `phase: Option<String>`: Optional conversion phase filter.\n- `q: Option<String>`: Optional search text matched against conversion id or file path.\n- `sort_by: Option<crate::types::ConversionSortMode>`\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_orgs_list_dataset_conversions() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::OrgDatasetFileConversionSummaryResultsPage = client\n        .orgs()\n        .list_dataset_conversions(kittycad::orgs::ListDatasetConversionsParams {\n            filter: Some(\"some-string\".to_string()),\n            id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            limit: Some(4 as u32),\n            page_token: Some(\"some-string\".to_string()),\n            phase: Some(\"some-string\".to_string()),\n            q: Some(\"some-string\".to_string()),\n            sort_by: Some(kittycad::types::ConversionSortMode::PhaseAscending),\n        })\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n\n\n/// - OR -\n\n/// Get a stream of results.\n///\n/// This allows you to paginate through all the items.\nuse futures_util::TryStreamExt;\nasync fn example_orgs_list_dataset_conversions_stream() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let mut orgs = client.orgs();\n    let mut stream =\n        orgs.list_dataset_conversions_stream(kittycad::orgs::ListDatasetConversionsParams {\n            filter: Some(\"some-string\".to_string()),\n            id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            limit: Some(4 as u32),\n            page_token: Some(\"some-string\".to_string()),\n            phase: Some(\"some-string\".to_string()),\n            q: Some(\"some-string\".to_string()),\n            sort_by: Some(kittycad::types::ConversionSortMode::PhaseAscending),\n        });\n    loop {\n        match stream.try_next().await {\n            Ok(Some(item)) => {\n                println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                break;\n            }\n            Err(err) => {\n                return Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
@@ -729,13 +746,18 @@ impl Orgs {
         }
     }
 
-    #[doc = "Download the original source file for a specific dataset conversion.\n\n**Parameters:**\n\n- `conversion_id: uuid::Uuid`: Conversion identifier. (required)\n- `id: uuid::Uuid`: Dataset identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_orgs_download_dataset_conversion_original() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .orgs()\n        .download_dataset_conversion_original(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Download the original source file for a specific dataset \
+             conversion.\n\n**Parameters:**\n\n- `conversion_id: uuid::Uuid`: Conversion \
+             identifier. (required)\n- `id: uuid::Uuid`: Dataset identifier. (required)\n\nReturns \
+             the successful HTTP response without reading its body. Inspect `headers()` for \
+             metadata such as `Content-Disposition`, then use `bytes()` or `chunk()` to read the \
+             download. Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn download_dataset_conversion_original<'a>(
+    pub async fn download_dataset_conversion_original_with_response<'a>(
         &'a self,
         conversion_id: uuid::Uuid,
         id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -750,7 +772,7 @@ impl Orgs {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -758,6 +780,20 @@ impl Orgs {
                 status,
             })
         }
+    }
+
+    #[doc = "Download the original source file for a specific dataset conversion.\n\n**Parameters:**\n\n- `conversion_id: uuid::Uuid`: Conversion identifier. (required)\n- `id: uuid::Uuid`: Dataset identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_orgs_download_dataset_conversion_original() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .orgs()\n        .download_dataset_conversion_original(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use [`download_dataset_conversion_original_with_response`](Self::download_dataset_conversion_original_with_response)."]
+    #[tracing::instrument]
+    pub async fn download_dataset_conversion_original<'a>(
+        &'a self,
+        conversion_id: uuid::Uuid,
+        id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self
+            .download_dataset_conversion_original_with_response(conversion_id, id)
+            .await?;
+        Ok(resp.bytes().await?)
     }
 
     #[doc = "Retrigger a specific dataset conversion for the caller's org.\n\n**Parameters:**\n\n- \

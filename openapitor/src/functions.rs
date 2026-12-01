@@ -180,14 +180,19 @@ pub(crate) fn generate_files(
                 let fn_name_ident = format_ident!("{}", fn_name);
 
                 // Get the response for the function.
-                let response_type =
-                    if let Some(response) = get_response_type(type_space, name, method, op)? {
-                        let t = response.type_name;
-                        quote!(#t)
-                    } else {
-                        // We don't have a response, so we'll return `()`.
-                        quote!(())
-                    };
+                let response = get_response_type(type_space, name, method, op)?;
+                let is_binary_response = response
+                    .as_ref()
+                    .map(|response| response.type_name.rendered())
+                    .transpose()?
+                    .is_some_and(|name| name == "bytes::Bytes");
+                let response_type = if let Some(response) = &response {
+                    let t = &response.type_name;
+                    quote!(#t)
+                } else {
+                    // We don't have a response, so we'll return `()`.
+                    quote!(())
+                };
 
                 // Get the function args.
                 let raw_args = get_args(name, method, type_space, op, global_params)?;
@@ -242,6 +247,53 @@ pub(crate) fn generate_files(
                     function_body
                 };
 
+                let (function_body, response_docs) = if is_binary_response {
+                    let response_fn_name_ident = format_ident!("{}_with_response", fn_name);
+                    let response_docs = format!(
+                        "{docs}\n\nReturns the successful HTTP response without reading its body. \
+                         Inspect `headers()` for metadata such as `Content-Disposition`, then use \
+                         `bytes()` or `chunk()` to read the download. Unsuccessful responses return \
+                         an SDK error."
+                    );
+                    let response_function = quote! {
+                        #[doc = #response_docs]
+                        #[tracing::instrument]
+                        pub async fn #response_fn_name_ident<'a>(&'a self #args #request_body) -> Result<reqwest::Response, crate::types::error::Error> {
+                            #function_body
+                        }
+                    };
+                    add_impl_item_to_tag(&mut tag_files, &tag, &response_function)?;
+
+                    let mut call_args = if params_struct.is_some() {
+                        vec![quote!(params)]
+                    } else {
+                        raw_args
+                            .keys()
+                            .map(|name| {
+                                let name =
+                                    format_ident!("{}", crate::types::clean_property_name(name));
+                                quote!(#name)
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                    if !request_body.is_empty() {
+                        call_args.push(quote!(body));
+                    }
+                    let bytes_docs = format!(
+                        "\n\nFor response headers or streaming access to the body, use \
+                         [`{response_fn_name_ident}`](Self::{response_fn_name_ident})."
+                    );
+                    (
+                        quote! {
+                            let resp = self.#response_fn_name_ident(#(#call_args),*).await?;
+                            Ok(resp.bytes().await?)
+                        },
+                        quote!(#[doc = #bytes_docs]),
+                    )
+                } else {
+                    (function_body, quote!())
+                };
+
                 let example_code_fn = generate_example_code_fn(
                     type_space,
                     name,
@@ -274,6 +326,7 @@ pub(crate) fn generate_files(
 
                 let function = quote! {
                     #[doc = #docs]
+                    #response_docs
                     #[tracing::instrument]
                     pub async fn #fn_name_ident<'a>(&'a self #args #request_body) -> Result<#response_type, crate::types::error::Error> {
                         #function_body
@@ -1552,6 +1605,10 @@ fn get_function_body(
     // Get the response if there is one.
     let response = if let Some(response) = get_response_type(type_space, name, method, op)? {
         match response.media_type.as_str() {
+            _ if response.type_name.rendered()? == "bytes::Bytes" => {
+                // Binary operations also expose the response before the body is consumed.
+                quote!(Ok(resp))
+            }
             "application/json" => {
                 quote! {
                     // Get the text for the response.
@@ -1583,11 +1640,7 @@ fn get_function_body(
                 }
             }
             _ => {
-                if response.type_name.rendered()? == "bytes::Bytes" {
-                    quote! {
-                        Ok(resp.bytes().await?)
-                    }
-                } else if response.type_name.is_string()? {
+                if response.type_name.is_string()? {
                     quote! {
                         // Get the text for the response.
                         let text = resp.text().await?;

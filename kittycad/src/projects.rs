@@ -397,14 +397,27 @@ impl Projects {
         }
     }
 
-    #[doc = "Download all or selected files from a published public project.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download_public() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .download_public(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Download all or selected files from a published public \
+             project.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional \
+             comma-separated file IDs from this download's version. Omit to download every file. \
+             An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. \
+             Any ID outside this version returns HTTP 400 with `error_code: \
+             InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs \
+             absent from this version. The entire selection fails: requesting ten IDs with one \
+             missing returns HTTP 400 without an archive. Missing projects or versions still \
+             return HTTP 404. Repeated IDs are included once. Selecting one file still returns the \
+             requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: \
+             Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: The identifier. \
+             (required)\n\nReturns the successful HTTP response without reading its body. Inspect \
+             `headers()` for metadata such as `Content-Disposition`, then use `bytes()` or \
+             `chunk()` to read the download. Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn download_public<'a>(
+    pub async fn download_public_with_response<'a>(
         &'a self,
         file_ids: Option<Vec<uuid::Uuid>>,
         format: Option<crate::types::ProjectArchiveFormat>,
         id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -427,7 +440,55 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Download all or selected files from a published public project.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download_public() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .download_public(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use \
+             [`download_public_with_response`](Self::download_public_with_response)."]
+    #[tracing::instrument]
+    pub async fn download_public<'a>(
+        &'a self,
+        file_ids: Option<Vec<uuid::Uuid>>,
+        format: Option<crate::types::ProjectArchiveFormat>,
+        id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self
+            .download_public_with_response(file_ids, format, id)
+            .await?;
+        Ok(resp.bytes().await?)
+    }
+
+    #[doc = "Fetch the public thumbnail for a published project.\n\n**Parameters:**\n\n- `id: \
+             uuid::Uuid`: The identifier. (required)\n\nReturns the successful HTTP response \
+             without reading its body. Inspect `headers()` for metadata such as \
+             `Content-Disposition`, then use `bytes()` or `chunk()` to read the download. \
+             Unsuccessful responses return an SDK error."]
+    #[tracing::instrument]
+    pub async fn get_public_thumbnail_with_response<'a>(
+        &'a self,
+        id: uuid::Uuid,
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "projects/public/{id}/thumbnail".replace("{id}", &format!("{}", id))
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -445,31 +506,15 @@ impl Projects {
              .get_public_thumbnail(uuid::Uuid::from_str(\n            \
              \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
              println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use \
+             [`get_public_thumbnail_with_response`](Self::get_public_thumbnail_with_response)."]
     #[tracing::instrument]
     pub async fn get_public_thumbnail<'a>(
         &'a self,
         id: uuid::Uuid,
     ) -> Result<bytes::Bytes, crate::types::error::Error> {
-        let mut req = self.client.client.request(
-            http::Method::GET,
-            format!(
-                "{}/{}",
-                self.client.base_url,
-                "projects/public/{id}/thumbnail".replace("{id}", &format!("{}", id))
-            ),
-        );
-        req = req.bearer_auth(&self.client.token);
-        let resp = req.send().await?;
-        let status = resp.status();
-        if status.is_success() {
-            Ok(resp.bytes().await?)
-        } else {
-            let text = resp.text().await.unwrap_or_default();
-            Err(crate::types::error::Error::Server {
-                body: text.to_string(),
-                status,
-            })
-        }
+        let resp = self.get_public_thumbnail_with_response(id).await?;
+        Ok(resp.bytes().await?)
     }
 
     #[doc = "Add the authenticated user's upvote to a published community \
@@ -1363,22 +1408,17 @@ impl Projects {
              projects or versions still return HTTP 404. Repeated IDs are included once. Selecting \
              one file still returns the requested archive format.\n- `format: \
              Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to \
-             `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
-             std::str::FromStr;\nasync fn example_projects_download() -> anyhow::Result<()> {\n    \
-             let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = \
-             client\n        .projects()\n        .download(\n            \
-             Some(vec![uuid::Uuid::from_str(\n                \
-             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            \
-             Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
-             .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+             `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\nReturns the successful HTTP \
+             response without reading its body. Inspect `headers()` for metadata such as \
+             `Content-Disposition`, then use `bytes()` or `chunk()` to read the download. \
+             Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn download<'a>(
+    pub async fn download_with_response<'a>(
         &'a self,
         file_ids: Option<Vec<uuid::Uuid>>,
         format: Option<crate::types::ProjectArchiveFormat>,
         id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -1401,7 +1441,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -1409,6 +1449,44 @@ impl Projects {
                 status,
             })
         }
+    }
+
+    #[doc = "Download all or selected files from the current version of a project.\n\nUse \
+             `file_ids=<UUID>,<UUID>` to select files from the current version. This endpoint \
+             resolves the project's current version at request time, so file IDs from before a \
+             save may no longer belong to it. To download those files, use \
+             `/user/projects/{id}/versions/{version_id}/download` with `version_id` set to the \
+             `summary.revision` returned alongside that file list. A single selected file still \
+             uses the requested tar or zip archive format.\n\n**Parameters:**\n\n- `file_ids: \
+             Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's \
+             version. Omit to download every file. An empty or malformed list returns HTTP 400 \
+             with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP \
+             400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array \
+             listing the requested IDs absent from this version. The entire selection fails: \
+             requesting ten IDs with one missing returns HTTP 400 without an archive. Missing \
+             projects or versions still return HTTP 404. Repeated IDs are included once. Selecting \
+             one file still returns the requested archive format.\n- `format: \
+             Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to \
+             `tar`.\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse \
+             std::str::FromStr;\nasync fn example_projects_download() -> anyhow::Result<()> {\n    \
+             let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = \
+             client\n        .projects()\n        .download(\n            \
+             Some(vec![uuid::Uuid::from_str(\n                \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            \
+             Some(kittycad::types::ProjectArchiveFormat::Zip),\n            \
+             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
+             .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use \
+             [`download_with_response`](Self::download_with_response)."]
+    #[tracing::instrument]
+    pub async fn download<'a>(
+        &'a self,
+        file_ids: Option<Vec<uuid::Uuid>>,
+        format: Option<crate::types::ProjectArchiveFormat>,
+        id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self.download_with_response(file_ids, format, id).await?;
+        Ok(resp.bytes().await?)
     }
 
     #[doc = "Move a project to a named library or leave it unassigned.\n\nRead the project first, then send JSON using its `metadata_revision` as the required `expected_revision`. Do not use its content `revision` or a library's revision for this operation.\n\n```ignorejson { \"library_id\": \"<DESTINATION_LIBRARY_ID>\", \"expected_revision\": \"<METADATA_REVISION>\" } ```ignore\n\nSave the JSON as `move-project.json`, with values from actual responses:\n\n```ignoresh curl --fail-with-body \\   --request PUT \"${API_BASE_URL}/user/projects/${PROJECT_ID}/library\" \\   --header \"Authorization: Bearer ${API_TOKEN}\" \\   --header 'Content-Type: application/json' \\   --data-binary @move-project.json ```ignore\n\nUse `library_id: null` to unassign the project. The destination must match the project's current ownership: the same user for a personal project, or the same organization for an organization project. Existing project write permission is required; managing the destination library does not grant it. To change ownership first, use `/user/projects/{id}/organization`.\n\nHTTP 200 returns the project with its library assignment and a new `metadata_revision`. A move preserves its ID, files, current content `revision`, version history, publication, and share links; it creates no content version. Ordinary saves preserve membership and cannot be used to move a project.\n\nA stale revision or a destination with different ownership returns HTTP 409. If another save, move, or ownership change conflicts with the move, fetch the latest project before deciding whether to retry. Missing or inaccessible projects/libraries fail their normal existence and permission checks.\n\nIf the connection drops or the request times out, the API may have completed the move even though the client did not receive a response. Fetch the project to check its current library. If library_id matches the requested destination, no further move is needed. Otherwise review its latest state before retrying with its new `metadata_revision`. No idempotency key is used for this operation.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_update_library() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectResponse = client\n        .projects()\n        .update_library(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::UpdateProjectLibraryRequest {\n                expected_revision: \"some-string\".to_string(),\n                library_id: Some(uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?),\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
@@ -1809,12 +1887,16 @@ impl Projects {
         }
     }
 
-    #[doc = "Fetch the authenticated owner's current project thumbnail.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_get_thumbnail() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .get_thumbnail(uuid::Uuid::from_str(\n            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Fetch the authenticated owner's current project thumbnail.\n\n**Parameters:**\n\n- \
+             `id: uuid::Uuid`: The identifier. (required)\n\nReturns the successful HTTP response \
+             without reading its body. Inspect `headers()` for metadata such as \
+             `Content-Disposition`, then use `bytes()` or `chunk()` to read the download. \
+             Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn get_thumbnail<'a>(
+    pub async fn get_thumbnail_with_response<'a>(
         &'a self,
         id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -1827,7 +1909,7 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -1835,6 +1917,18 @@ impl Projects {
                 status,
             })
         }
+    }
+
+    #[doc = "Fetch the authenticated owner's current project thumbnail.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_get_thumbnail() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .get_thumbnail(uuid::Uuid::from_str(\n            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use \
+             [`get_thumbnail_with_response`](Self::get_thumbnail_with_response)."]
+    #[tracing::instrument]
+    pub async fn get_thumbnail<'a>(
+        &'a self,
+        id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self.get_thumbnail_with_response(id).await?;
+        Ok(resp.bytes().await?)
     }
 
     #[doc = "List a project's saved versions, newest first.\n\nRequires access to the project. Public visibility or link sharing will not grant access to history.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n- `limit: Option<u32>`: Maximum number of items returned by a single call\n- `page_token: Option<String>`: Token returned by previous call to retrieve the subsequent page\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_list_versions() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectVersionSummaryResponseResultsPage = client\n        .projects()\n        .list_versions(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            Some(4 as u32),\n            Some(\"some-string\".to_string()),\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n\n\n/// - OR -\n\n/// Get a stream of results.\n///\n/// This allows you to paginate through all the items.\nuse futures_util::TryStreamExt;\nasync fn example_projects_list_versions_stream() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let mut projects = client.projects();\n    let mut stream = projects.list_versions_stream(\n        uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        Some(4 as u32),\n    );\n    loop {\n        match stream.try_next().await {\n            Ok(Some(item)) => {\n                println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                break;\n            }\n            Err(err) => {\n                return Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
@@ -2001,15 +2095,32 @@ impl Projects {
         }
     }
 
-    #[doc = "Download all or selected files saved in one project version.\n\nSelect files with `file_ids=<UUID>,<UUID>`. IDs must belong to this version; omitted files are excluded, including the manifest unless explicitly selected. The response is a tar or zip archive even when selecting one file.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: Project identifier. (required)\n- `version_id: uuid::Uuid`: Requested version identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .download_version(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Download all or selected files saved in one project version.\n\nSelect files with \
+             `file_ids=<UUID>,<UUID>`. IDs must belong to this version; omitted files are \
+             excluded, including the manifest unless explicitly selected. The response is a tar or \
+             zip archive even when selecting one file.\n\n**Parameters:**\n\n- `file_ids: \
+             Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's \
+             version. Omit to download every file. An empty or malformed list returns HTTP 400 \
+             with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP \
+             400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array \
+             listing the requested IDs absent from this version. The entire selection fails: \
+             requesting ten IDs with one missing returns HTTP 400 without an archive. Missing \
+             projects or versions still return HTTP 404. Repeated IDs are included once. Selecting \
+             one file still returns the requested archive format.\n- `format: \
+             Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to \
+             `tar`.\n- `id: uuid::Uuid`: Project identifier. (required)\n- `version_id: \
+             uuid::Uuid`: Requested version identifier. (required)\n\nReturns the successful HTTP \
+             response without reading its body. Inspect `headers()` for metadata such as \
+             `Content-Disposition`, then use `bytes()` or `chunk()` to read the download. \
+             Unsuccessful responses return an SDK error."]
     #[tracing::instrument]
-    pub async fn download_version<'a>(
+    pub async fn download_version_with_response<'a>(
         &'a self,
         file_ids: Option<Vec<uuid::Uuid>>,
         format: Option<crate::types::ProjectArchiveFormat>,
         id: uuid::Uuid,
         version_id: uuid::Uuid,
-    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!(
@@ -2034,7 +2145,60 @@ impl Projects {
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
-            Ok(resp.bytes().await?)
+            Ok(resp)
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Download all or selected files saved in one project version.\n\nSelect files with `file_ids=<UUID>,<UUID>`. IDs must belong to this version; omitted files are excluded, including the manifest unless explicitly selected. The response is a tar or zip archive even when selecting one file.\n\n**Parameters:**\n\n- `file_ids: Option<Vec<uuid::Uuid>>`: Optional comma-separated file IDs from this download's version. Omit to download every file. An empty or malformed list returns HTTP 400 with `error_code: InvalidProjectFileIds`. Any ID outside this version returns HTTP 400 with `error_code: InvalidProjectFileSelection` and a `missing_file_ids` array listing the requested IDs absent from this version. The entire selection fails: requesting ten IDs with one missing returns HTTP 400 without an archive. Missing projects or versions still return HTTP 404. Repeated IDs are included once. Selecting one file still returns the requested archive format.\n- `format: Option<crate::types::ProjectArchiveFormat>`: Archive format to return. Defaults to `tar`.\n- `id: uuid::Uuid`: Project identifier. (required)\n- `version_id: uuid::Uuid`: Requested version identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_download_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: bytes::Bytes = client\n        .projects()\n        .download_version(\n            Some(vec![uuid::Uuid::from_str(\n                \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n            )?]),\n            Some(kittycad::types::ProjectArchiveFormat::Zip),\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use \
+             [`download_version_with_response`](Self::download_version_with_response)."]
+    #[tracing::instrument]
+    pub async fn download_version<'a>(
+        &'a self,
+        file_ids: Option<Vec<uuid::Uuid>>,
+        format: Option<crate::types::ProjectArchiveFormat>,
+        id: uuid::Uuid,
+        version_id: uuid::Uuid,
+    ) -> Result<bytes::Bytes, crate::types::error::Error> {
+        let resp = self
+            .download_version_with_response(file_ids, format, id, version_id)
+            .await?;
+        Ok(resp.bytes().await?)
+    }
+
+    #[doc = "Fetch the thumbnail for a single saved project version.\n\n**Parameters:**\n\n- `id: \
+             uuid::Uuid`: Project identifier. (required)\n- `version_id: uuid::Uuid`: Requested \
+             version identifier. (required)\n\nReturns the successful HTTP response without \
+             reading its body. Inspect `headers()` for metadata such as `Content-Disposition`, \
+             then use `bytes()` or `chunk()` to read the download. Unsuccessful responses return \
+             an SDK error."]
+    #[tracing::instrument]
+    pub async fn get_version_thumbnail_with_response<'a>(
+        &'a self,
+        id: uuid::Uuid,
+        version_id: uuid::Uuid,
+    ) -> Result<reqwest::Response, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "user/projects/{id}/versions/{version_id}/thumbnail"
+                    .replace("{id}", &format!("{}", id))
+                    .replace("{version_id}", &format!("{}", version_id))
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            Ok(resp)
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -2053,33 +2217,17 @@ impl Projects {
              uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            \
              uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
              .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "\n\nFor response headers or streaming access to the body, use \
+             [`get_version_thumbnail_with_response`](Self::get_version_thumbnail_with_response)."]
     #[tracing::instrument]
     pub async fn get_version_thumbnail<'a>(
         &'a self,
         id: uuid::Uuid,
         version_id: uuid::Uuid,
     ) -> Result<bytes::Bytes, crate::types::error::Error> {
-        let mut req = self.client.client.request(
-            http::Method::GET,
-            format!(
-                "{}/{}",
-                self.client.base_url,
-                "user/projects/{id}/versions/{version_id}/thumbnail"
-                    .replace("{id}", &format!("{}", id))
-                    .replace("{version_id}", &format!("{}", version_id))
-            ),
-        );
-        req = req.bearer_auth(&self.client.token);
-        let resp = req.send().await?;
-        let status = resp.status();
-        if status.is_success() {
-            Ok(resp.bytes().await?)
-        } else {
-            let text = resp.text().await.unwrap_or_default();
-            Err(crate::types::error::Error::Server {
-                body: text.to_string(),
-                status,
-            })
-        }
+        let resp = self
+            .get_version_thumbnail_with_response(id, version_id)
+            .await?;
+        Ok(resp.bytes().await?)
     }
 }
