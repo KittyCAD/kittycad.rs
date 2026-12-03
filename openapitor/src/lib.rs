@@ -594,12 +594,12 @@ license = "MIT"
 [dependencies]
 anyhow = "1"
 async-trait = {{ version = "^0.1", optional = true }}
-base64 = "0.22"
+base64 = "0.23"
 bigdecimal = {{ version = "0.4", features = ["serde"] }}
 bytes = {{ version = "1", features = ["serde"] }}
 clap = {{ version = "4", features = ["cargo", "derive", "env", "unicode"], optional = true }}
 data-encoding = "^2"
-dirs = {{ version = "^6", optional = true }}
+dirs = {{ version = "7", optional = true }}
 futures = {{ version = "0.3", optional = true }}
 http = {{ version = "1", optional = true }}
 itertools = "0.14"
