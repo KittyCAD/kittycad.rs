@@ -1402,6 +1402,14 @@ pub struct AnnotationBasicDimension {
     pub plane_id: uuid::Uuid,
     #[doc = "Number of decimal places to use when displaying tolerance and dimension values"]
     pub precision: u32,
+    #[doc = "Prefix text which will appear before the basic dimension (a newline can be used to \
+             position text above)"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    #[doc = "Suffix text which will appear after the basic dimension (a newline can be used to \
+             position text below)"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix: Option<String>,
     #[doc = "Edge reference to use to measure the dimension to If both `to_entity_id` and \
              `to_edge_reference` are provided, `to_edge_reference` takes precedence. Note - If no \
              \"to\" entity is provided, then a single leader is used to annotate the dimension."]
@@ -1431,7 +1439,7 @@ impl std::fmt::Display for AnnotationBasicDimension {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for AnnotationBasicDimension {
-    const LENGTH: usize = 15;
+    const LENGTH: usize = 17;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             if let Some(arrow_scale) = &self.arrow_scale {
@@ -1465,6 +1473,16 @@ impl tabled::Tabled for AnnotationBasicDimension {
             format!("{:?}", self.offset).into(),
             format!("{:?}", self.plane_id).into(),
             format!("{:?}", self.precision).into(),
+            if let Some(prefix) = &self.prefix {
+                format!("{:?}", prefix).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(suffix) = &self.suffix {
+                format!("{:?}", suffix).into()
+            } else {
+                String::new().into()
+            },
             if let Some(to_edge_reference) = &self.to_edge_reference {
                 format!("{:?}", to_edge_reference).into()
             } else {
@@ -1501,6 +1519,8 @@ impl tabled::Tabled for AnnotationBasicDimension {
             "offset".into(),
             "plane_id".into(),
             "precision".into(),
+            "prefix".into(),
+            "suffix".into(),
             "to_edge_reference".into(),
             "to_entity_id".into(),
             "to_entity_leader_pos".into(),
@@ -1554,10 +1574,12 @@ pub struct AnnotationFeatureControl {
     pub plane_id: uuid::Uuid,
     #[doc = "Number of decimal places to use when displaying tolerance and dimension values"]
     pub precision: u32,
-    #[doc = "Prefix text which will appear before the basic dimension"]
+    #[doc = "Prefix text which will appear before the basic dimension (a newline can be used to \
+             position text above)"]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
-    #[doc = "Suffix text which will appear after the basic dimension"]
+    #[doc = "Suffix text which will appear after the basic dimension (a newline can be used to \
+             position text below)"]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
 }
@@ -1841,6 +1863,9 @@ pub struct AnnotationMbdBasicDimension {
              automatically calculated."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dimension: Option<f64>,
+    #[doc = "If provided, all content within the basic dimension is overridden by the given text."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub override_text: Option<String>,
     #[doc = "Type of symbol to use for this dimension (if required)"]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub symbol: Option<MbdSymbol>,
@@ -1861,11 +1886,16 @@ impl std::fmt::Display for AnnotationMbdBasicDimension {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for AnnotationMbdBasicDimension {
-    const LENGTH: usize = 3;
+    const LENGTH: usize = 4;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             if let Some(dimension) = &self.dimension {
                 format!("{:?}", dimension).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(override_text) = &self.override_text {
+                format!("{:?}", override_text).into()
             } else {
                 String::new().into()
             },
@@ -1883,7 +1913,12 @@ impl tabled::Tabled for AnnotationMbdBasicDimension {
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["dimension".into(), "symbol".into(), "tolerance".into()]
+        vec![
+            "dimension".into(),
+            "override_text".into(),
+            "symbol".into(),
+            "tolerance".into(),
+        ]
     }
 }
 
@@ -11527,6 +11562,238 @@ impl tabled::Tabled for FactoryCustomerQuote {
     }
 }
 
+#[doc = "A settled Zoo invoice and its itemized purchase."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FactoryInvoiceDocument {
+    #[doc = "Invoice identity and totals."]
+    pub invoice: FactoryInvoiceSummary,
+    #[doc = "Manufacturing and shipping charges in invoice order."]
+    pub lines: Vec<FactoryInvoiceLine>,
+    #[doc = "Stripe receipt for the card charge, when available."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_url: Option<String>,
+}
+
+impl std::fmt::Display for FactoryInvoiceDocument {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FactoryInvoiceDocument {
+    const LENGTH: usize = 3;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.invoice).into(),
+            format!("{:?}", self.lines).into(),
+            if let Some(receipt_url) = &self.receipt_url {
+                format!("{:?}", receipt_url).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["invoice".into(), "lines".into(), "receipt_url".into()]
+    }
+}
+
+#[doc = "An item on a paid Factory invoice."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FactoryInvoiceLine {
+    #[doc = "Charge before credits and tax, in cents."]
+    pub amount_cents: i64,
+    #[doc = "Customer-visible line description."]
+    pub description: String,
+}
+
+impl std::fmt::Display for FactoryInvoiceLine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FactoryInvoiceLine {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.amount_cents).into(),
+            self.description.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["amount_cents".into(), "description".into()]
+    }
+}
+
+#[doc = "A paid Factory invoice issued by Zoo. Amounts are in USD cents."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FactoryInvoiceSummary {
+    #[doc = "Zoo credits applied to this purchase."]
+    pub credits_applied_cents: i64,
+    #[doc = "Currency of the invoice."]
+    pub currency: String,
+    #[doc = "Zoo billing invoice ID."]
+    pub id: uuid::Uuid,
+    #[doc = "When Zoo issued the paid invoice."]
+    pub issued_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Manufacturing job covered by this invoice."]
+    pub job_id: uuid::Uuid,
+    #[doc = "Invoice number assigned at settlement."]
+    pub number: String,
+    #[doc = "Purchased offer."]
+    pub quote_id: uuid::Uuid,
+    #[doc = "Manufacturing and shipping before credits and tax."]
+    pub subtotal_cents: i64,
+    #[doc = "Tax assessed by Stripe Tax."]
+    pub tax_cents: i64,
+    #[doc = "Amount paid after credits and tax."]
+    pub total_cents: i64,
+}
+
+impl std::fmt::Display for FactoryInvoiceSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FactoryInvoiceSummary {
+    const LENGTH: usize = 10;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.credits_applied_cents).into(),
+            self.currency.clone().into(),
+            format!("{:?}", self.id).into(),
+            format!("{:?}", self.issued_at).into(),
+            format!("{:?}", self.job_id).into(),
+            self.number.clone().into(),
+            format!("{:?}", self.quote_id).into(),
+            format!("{:?}", self.subtotal_cents).into(),
+            format!("{:?}", self.tax_cents).into(),
+            format!("{:?}", self.total_cents).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "credits_applied_cents".into(),
+            "currency".into(),
+            "id".into(),
+            "issued_at".into(),
+            "job_id".into(),
+            "number".into(),
+            "quote_id".into(),
+            "subtotal_cents".into(),
+            "tax_cents".into(),
+            "total_cents".into(),
+        ]
+    }
+}
+
+#[doc = "A single page of results"]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FactoryInvoiceSummaryResultsPage {
+    #[doc = "list of items on this page of results"]
+    pub items: Vec<FactoryInvoiceSummary>,
+    #[doc = "token used to fetch the next page of results (if any)"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_page: Option<String>,
+}
+
+impl std::fmt::Display for FactoryInvoiceSummaryResultsPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "requests")]
+impl crate::types::paginate::Pagination for FactoryInvoiceSummaryResultsPage {
+    type Item = FactoryInvoiceSummary;
+    fn has_more_pages(&self) -> bool {
+        self.next_page.is_some()
+    }
+
+    fn next_page_token(&self) -> Option<String> {
+        self.next_page.clone()
+    }
+
+    fn next_page(
+        &self,
+        req: reqwest::Request,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        self.next_page_with_param(req, "next_page")
+    }
+
+    fn next_page_with_param(
+        &self,
+        req: reqwest::Request,
+        page_param: &str,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        let mut req = req.try_clone().ok_or_else(|| {
+            crate::types::error::Error::InvalidRequest(format!(
+                "failed to clone request: {:?}",
+                req
+            ))
+        })?;
+        req.url_mut()
+            .query_pairs_mut()
+            .append_pair(page_param, self.next_page.as_deref().unwrap_or(""));
+        Ok(req)
+    }
+
+    fn items(&self) -> Vec<Self::Item> {
+        self.items.clone()
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FactoryInvoiceSummaryResultsPage {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.items).into(),
+            if let Some(next_page) = &self.next_page {
+                format!("{:?}", next_page).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["items".into(), "next_page".into()]
+    }
+}
+
 #[doc = "Response returned when a Factory job is created. Only customer-facing ids are exposed: \
          the job id (the customer's reference) and its current version id. The internal Help Desk \
          thread id is deliberately NOT returned (internal-only per the ERD)."]
@@ -11573,6 +11840,67 @@ impl tabled::Tabled for FactoryJobResponse {
     }
 }
 
+#[doc = "Authorize only the reviewed price on the reviewed card."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FactoryPaymentAuthorization {
+    #[doc = "Exact final USD amount shown on the payment button."]
+    pub authorized_amount_cents: i64,
+    #[doc = "Exact default card shown to the buyer. Omitted if no card is charged."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_payment_method_id: Option<String>,
+    #[doc = "Reuse this identity for every retry and any card authentication."]
+    pub payment_attempt_id: uuid::Uuid,
+    #[doc = "Frozen tax calculation displayed in the quote. Omitted for a fully funded order."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_calculation_id: Option<String>,
+    #[doc = "Apply the selected Zoo wallet credits."]
+    pub use_credits: bool,
+}
+
+impl std::fmt::Display for FactoryPaymentAuthorization {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FactoryPaymentAuthorization {
+    const LENGTH: usize = 5;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.authorized_amount_cents).into(),
+            if let Some(expected_payment_method_id) = &self.expected_payment_method_id {
+                format!("{:?}", expected_payment_method_id).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.payment_attempt_id).into(),
+            if let Some(tax_calculation_id) = &self.tax_calculation_id {
+                format!("{:?}", tax_calculation_id).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.use_credits).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "authorized_amount_cents".into(),
+            "expected_payment_method_id".into(),
+            "payment_attempt_id".into(),
+            "tax_calculation_id".into(),
+            "use_credits".into(),
+        ]
+    }
+}
+
 #[doc = "A paid invoice and the manufacturing job it releases for production."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -11614,6 +11942,15 @@ impl tabled::Tabled for FactoryQuoteAcceptance {
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct FactoryQuoteDetail {
+    #[doc = "The owning account's actual default card, when one is available."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_payment_method: Option<PaymentMethod>,
+    #[doc = "Existing unpaid Stripe invoice for a purchase that predates Zoo Factory invoices."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_invoice: Option<Invoice>,
+    #[doc = "Terms of a purchase already started, including from another browser."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payment_attempt: Option<FactoryPaymentAuthorization>,
     #[doc = "Shipping, tax, credits, and cash due for the selected payment attempt."]
     pub pricing: FactoryQuotePreview,
     #[doc = "The customer-visible offer, excluding internal costs and worksheet notes."]
@@ -11632,16 +11969,37 @@ impl std::fmt::Display for FactoryQuoteDetail {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryQuoteDetail {
-    const LENGTH: usize = 2;
+    const LENGTH: usize = 5;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
+            if let Some(default_payment_method) = &self.default_payment_method {
+                format!("{:?}", default_payment_method).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(legacy_invoice) = &self.legacy_invoice {
+                format!("{:?}", legacy_invoice).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(payment_attempt) = &self.payment_attempt {
+                format!("{:?}", payment_attempt).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.pricing).into(),
             format!("{:?}", self.quote).into(),
         ]
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["pricing".into(), "quote".into()]
+        vec![
+            "default_payment_method".into(),
+            "legacy_invoice".into(),
+            "payment_attempt".into(),
+            "pricing".into(),
+            "quote".into(),
+        ]
     }
 }
 
@@ -11666,6 +12024,9 @@ pub struct FactoryQuotePreview {
     pub shipping_cents: i64,
     #[doc = "Manufacturing price before shipping and tax."]
     pub subtotal_cents: i64,
+    #[doc = "Stripe Tax calculation for this exact checkout. Fully funded purchases have none."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_calculation_id: Option<String>,
     #[doc = "Tax calculated by Stripe."]
     pub tax_cents: i64,
     #[doc = "Manufacturing, shipping, and tax combined."]
@@ -11684,7 +12045,7 @@ impl std::fmt::Display for FactoryQuotePreview {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryQuotePreview {
-    const LENGTH: usize = 10;
+    const LENGTH: usize = 11;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.account_balance_adjustment_cents).into(),
@@ -11695,6 +12056,11 @@ impl tabled::Tabled for FactoryQuotePreview {
             format!("{:?}", self.quote_id).into(),
             format!("{:?}", self.shipping_cents).into(),
             format!("{:?}", self.subtotal_cents).into(),
+            if let Some(tax_calculation_id) = &self.tax_calculation_id {
+                format!("{:?}", tax_calculation_id).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.tax_cents).into(),
             format!("{:?}", self.total_cents).into(),
         ]
@@ -11710,6 +12076,7 @@ impl tabled::Tabled for FactoryQuotePreview {
             "quote_id".into(),
             "shipping_cents".into(),
             "subtotal_cents".into(),
+            "tax_calculation_id".into(),
             "tax_cents".into(),
             "total_cents".into(),
         ]
@@ -16033,6 +16400,12 @@ pub enum MlCopilotClientMessage {
         #[serde(default)]
         supports_attachments_error: bool,
     },
+    #[doc = "Fetch one persisted attachment by its logical UUID in the active conversation."]
+    #[serde(rename = "fetch_attachment_by_id")]
+    FetchAttachmentById {
+        #[doc = "Stable logical attachment UUID."]
+        attachment_id: uuid::Uuid,
+    },
     #[doc = "The system message, which can be used to set the context or instructions for the AI."]
     #[serde(rename = "system")]
     System {
@@ -16795,10 +17168,33 @@ pub enum MlCopilotServerMessage {
         #[doc = "Sequence number of the persisted message row."]
         seq: i32,
     },
+    #[doc = "An attachment returned in response to FetchAttachmentById."]
+    #[serde(rename = "attachment_by_id")]
+    AttachmentById {
+        #[doc = "Logical UUID from the request."]
+        attachment_id: uuid::Uuid,
+        #[doc = "Fetched attachment."]
+        file: MlCopilotFile,
+        #[doc = "Authoritative role of the persisted message."]
+        role: MlMessageRole,
+    },
+    #[doc = "A failure specific to a UUID fetch, independent of generation."]
+    #[serde(rename = "attachment_by_id_error")]
+    AttachmentByIdError {
+        #[doc = "Logical UUID from the request."]
+        attachment_id: uuid::Uuid,
+        #[doc = "Client-readable error detail."]
+        detail: String,
+    },
     #[doc = "A metadata-only history page. Not persisted or forwarded to the backend. Pages use \
              MessagePack, as does legacy `Replay`. Only opted-in connections receive pages."]
     #[serde(rename = "replay_page")]
     ReplayPage {
+        #[doc = "Logical UUID strings mapped to positional references verified for this page. \
+                 Present only for opted-in clients. Unlisted attachments still use positional \
+                 fetch."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attachment_ids: Option<std::collections::HashMap<String, AttachmentRef>>,
         #[doc = "Conversation whose history this page belongs to."]
         conversation_id: uuid::Uuid,
         #[doc = "Canonical message bytes in chronological order, as in `Replay`."]
@@ -26238,6 +26634,95 @@ impl tabled::Tabled for PublicProjectVoteResponse {
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["like_count".into(), "liked".into()]
     }
+}
+
+#[doc = "Payment state returned to the authorized purchaser."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct PurchaseOutcome {
+    #[doc = "Authentication details for this card, present only while action is required."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_secret: Option<String>,
+    #[doc = "Total Zoo credits applied, in USD cents."]
+    pub credits_cents: i64,
+    #[doc = "Stable purchase identity shared with the Zoo invoice."]
+    pub payment_attempt_id: uuid::Uuid,
+    #[doc = "Current payment state."]
+    pub status: PurchaseStatus,
+}
+
+impl std::fmt::Display for PurchaseOutcome {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for PurchaseOutcome {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(client_secret) = &self.client_secret {
+                format!("{:?}", client_secret).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.credits_cents).into(),
+            format!("{:?}", self.payment_attempt_id).into(),
+            format!("{:?}", self.status).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "client_secret".into(),
+            "credits_cents".into(),
+            "payment_attempt_id".into(),
+            "status".into(),
+        ]
+    }
+}
+
+#[doc = "Current state of a Factory purchase."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum PurchaseStatus {
+    #[doc = "Changed checkout terms require another explicit review."]
+    #[serde(rename = "requires_review")]
+    #[display("requires_review")]
+    RequiresReview,
+    #[doc = "The invoice is paid and the job entered production."]
+    #[serde(rename = "paid")]
+    #[display("paid")]
+    Paid,
+    #[doc = "The buyer must authenticate the selected card before server confirmation."]
+    #[serde(rename = "requires_action")]
+    #[display("requires_action")]
+    RequiresAction,
+    #[doc = "Settlement remains pending at the provider."]
+    #[serde(rename = "processing")]
+    #[display("processing")]
+    Processing,
+    #[doc = "The payment was canceled and the job and its wallet funding were released."]
+    #[serde(rename = "declined")]
+    #[display("declined")]
+    Declined,
 }
 
 #[doc = "The response from the `QueryEntityType` command."]
