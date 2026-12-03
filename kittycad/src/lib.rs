@@ -29,7 +29,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! kittycad = "0.7.0"
+//! kittycad = "0.8.0"
 //! ```
 //!
 //! ## Basic example
