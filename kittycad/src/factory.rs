@@ -12,6 +12,164 @@ impl Factory {
         Self { client }
     }
 
+    #[doc = "List paid Factory invoices for your organization.\n\n**Parameters:**\n\n- `limit: \
+             Option<u32>`: Maximum number of items returned by a single call\n- `page_token: \
+             Option<String>`: Token returned by previous call to retrieve the subsequent \
+             page\n\n```rust,no_run\nuse futures_util::TryStreamExt;\nasync fn \
+             example_factory_list_org_invoices_stream() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let mut factory = client.factory();\n    let \
+             mut stream = factory.list_org_invoices_stream(Some(4 as u32));\n    loop {\n        \
+             match stream.try_next().await {\n            Ok(Some(item)) => {\n                \
+             println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                \
+             break;\n            }\n            Err(err) => {\n                return \
+             Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn list_org_invoices<'a>(
+        &'a self,
+        limit: Option<u32>,
+        page_token: Option<String>,
+    ) -> Result<crate::types::FactoryInvoiceSummaryResultsPage, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!("{}/{}", self.client.base_url, "org/factory/invoices"),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let mut query_params = vec![];
+        if let Some(p) = limit {
+            query_params.push(("limit", format!("{}", p)));
+        }
+
+        if let Some(p) = page_token {
+            query_params.push(("page_token", p));
+        }
+
+        req = req.query(&query_params);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "List paid Factory invoices for your organization.\n\n**Parameters:**\n\n- `limit: \
+             Option<u32>`: Maximum number of items returned by a single call\n- `page_token: \
+             Option<String>`: Token returned by previous call to retrieve the subsequent \
+             page\n\n```rust,no_run\nuse futures_util::TryStreamExt;\nasync fn \
+             example_factory_list_org_invoices_stream() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let mut factory = client.factory();\n    let \
+             mut stream = factory.list_org_invoices_stream(Some(4 as u32));\n    loop {\n        \
+             match stream.try_next().await {\n            Ok(Some(item)) => {\n                \
+             println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                \
+             break;\n            }\n            Err(err) => {\n                return \
+             Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    #[cfg(not(feature = "js"))]
+    pub fn list_org_invoices_stream<'a>(
+        &'a self,
+        limit: Option<u32>,
+    ) -> impl futures::Stream<
+        Item = Result<crate::types::FactoryInvoiceSummary, crate::types::error::Error>,
+    > + Unpin
+           + '_ {
+        use futures::{StreamExt, TryFutureExt, TryStreamExt};
+
+        use crate::types::paginate::Pagination;
+        let pagination_url_path = ("org/factory/invoices").to_string();
+        let mut pagination_query_params: Vec<(&str, String)> = Vec::new();
+        if let Some(p) = limit.as_ref() {
+            pagination_query_params.push(("limit", format!("{}", p)));
+        }
+
+        let stream = self
+            .list_org_invoices(limit, None)
+            .map_ok(move |result| {
+                let items = futures::stream::iter(result.items().into_iter().map(Ok));
+                let next_pages = futures::stream::try_unfold(
+                    (None, result),
+                    move |(prev_page_token, new_result)| {
+                        let pagination_url_path = pagination_url_path.clone();
+                        let pagination_query_params = pagination_query_params.clone();
+                        async move {
+                            if new_result.has_more_pages()
+                                && !new_result.items().is_empty()
+                                && prev_page_token != new_result.next_page_token()
+                            {
+                                async {
+                                    let mut req = self.client.client.request(
+                                        http::Method::GET,
+                                        format!(
+                                            "{}/{}",
+                                            self.client.base_url,
+                                            pagination_url_path.clone()
+                                        ),
+                                    );
+                                    req = req.bearer_auth(&self.client.token);
+                                    let query_params = pagination_query_params.clone();
+                                    req = req.query(&query_params);
+                                    let mut request = req.build()?;
+                                    request =
+                                        new_result.next_page_with_param(request, "page_token")?;
+                                    let resp = self.client.client.execute(request).await?;
+                                    let status = resp.status();
+                                    if status.is_success() {
+                                        let text = resp.text().await.unwrap_or_default();
+                                        serde_json::from_str(&text).map_err(|err| {
+                                            crate::types::error::Error::from_serde_error(
+                                                crate::types::error::SerdeError::new(
+                                                    text.to_string(),
+                                                    err,
+                                                ),
+                                                status,
+                                            )
+                                        })
+                                    } else {
+                                        let text = resp.text().await.unwrap_or_default();
+                                        Err(crate::types::error::Error::Server {
+                                            body: text.to_string(),
+                                            status,
+                                        })
+                                    }
+                                }
+                                .map_ok(|result: crate::types::FactoryInvoiceSummaryResultsPage| {
+                                    Some((
+                                        futures::stream::iter(result.items().into_iter().map(Ok)),
+                                        (new_result.next_page_token(), result),
+                                    ))
+                                })
+                                .await
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                    },
+                )
+                .try_flatten();
+                items.chain(next_pages)
+            })
+            .try_flatten_stream();
+        #[cfg(target_arch = "wasm32")]
+        {
+            stream.boxed_local()
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            stream.boxed()
+        }
+    }
+
     #[doc = "List Factory jobs owned by your organization.\n\nAny current organization member can list its jobs, including archived jobs. Ownership uses the job's stored organization, so a submitter leaving or deleting their account does not move the job. Former members lose access. Results are paginated, newest first by default, with the job id breaking ties. Internal communication, financial details, and file storage locations are omitted.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items returned by a single call\n- `page_token: Option<String>`: Token returned by previous call to retrieve the subsequent page\n- `sort_by: Option<crate::types::CreatedAtSortMode>`\n\n```rust,no_run\nuse futures_util::TryStreamExt;\nasync fn example_factory_list_org_jobs_stream() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let mut factory = client.factory();\n    let mut stream = factory.list_org_jobs_stream(\n        Some(4 as u32),\n        Some(kittycad::types::CreatedAtSortMode::CreatedAtDescending),\n    );\n    loop {\n        match stream.try_next().await {\n            Ok(Some(item)) => {\n                println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                break;\n            }\n            Err(err) => {\n                return Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn list_org_jobs<'a>(
@@ -289,6 +447,48 @@ impl Factory {
         }
     }
 
+    #[doc = "Get an itemized paid Factory invoice for your organization.\n\n**Parameters:**\n\n- \
+             `job_id: uuid::Uuid`: The requested job's identifier. \
+             (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             example_factory_get_org_invoice() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: \
+             kittycad::types::FactoryInvoiceDocument = client\n        .factory()\n        \
+             .get_org_invoice(uuid::Uuid::from_str(\n            \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn get_org_invoice<'a>(
+        &'a self,
+        job_id: uuid::Uuid,
+    ) -> Result<crate::types::FactoryInvoiceDocument, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "org/factory/jobs/{job_id}/invoice".replace("{job_id}", &format!("{}", job_id))
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
     #[doc = "Get your organization's published Factory quote and current checkout amounts. \
              Requires organization membership.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The \
              manufacturing job being purchased. (required)\n- `payment_attempt_id: uuid::Uuid`: \
@@ -349,18 +549,18 @@ impl Factory {
         }
     }
 
-    #[doc = "Accept your organization's current Factory quote and charge its default card. \
-             Requires organization membership.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The \
-             manufacturing job being purchased. (required)\n- `max_amount_due_cents: Option<i64>`: \
-             Maximum cash payment confirmed by the customer from the checkout preview. If the \
-             amount increases, refresh the preview before retrying acceptance.\n- \
-             `payment_attempt_id: uuid::Uuid`: Generate once for an explicit acceptance and reuse \
-             for every transport retry. A new attempt after a confirmed decline requires a new \
-             UUID. (required)\n- `quote_id: uuid::Uuid`: The exact published quote accepted by the \
-             customer. (required)\n- `use_credits: Option<bool>`: Apply available Zoo usage \
-             credits to this purchase before charging the default card.\n\n```rust,no_run\nuse \
-             std::str::FromStr;\nasync fn example_factory_accept_org_quote() -> anyhow::Result<()> \
-             {\n    let client = kittycad::Client::new_from_env();\n    let result: \
+    #[doc = "Recover an already-paid legacy Factory invoice for your \
+             organization.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job \
+             being purchased. (required)\n- `max_amount_due_cents: Option<i64>`: Maximum cash \
+             payment confirmed by the customer from the checkout preview. If the amount increases, \
+             refresh the preview before retrying acceptance.\n- `payment_attempt_id: uuid::Uuid`: \
+             Generate once for an explicit acceptance and reuse for every transport retry. A new \
+             attempt after a confirmed decline requires a new UUID. (required)\n- `quote_id: \
+             uuid::Uuid`: The exact published quote accepted by the customer. (required)\n- \
+             `use_credits: Option<bool>`: Apply available Zoo usage credits to this purchase \
+             before charging the default card.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             example_factory_accept_org_quote() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::FactoryQuoteAcceptance = client\n        .factory()\n        \
              .accept_org_quote(\n            \
              uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            Some(4 \
@@ -436,6 +636,45 @@ impl Factory {
             ),
         );
         req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Pay for an organization Factory order at its reviewed total.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job being purchased. (required)\n- `quote_id: uuid::Uuid`: The exact published quote accepted by the customer. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_factory_pay_org_quote() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::PurchaseOutcome = client\n        .factory()\n        .pay_org_quote(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::FactoryPaymentAuthorization {\n                authorized_amount_cents: 4 as i64,\n                expected_payment_method_id: Some(\"some-string\".to_string()),\n                payment_attempt_id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n                tax_calculation_id: Some(\"some-string\".to_string()),\n                use_credits: true,\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn pay_org_quote<'a>(
+        &'a self,
+        job_id: uuid::Uuid,
+        quote_id: uuid::Uuid,
+        body: &crate::types::FactoryPaymentAuthorization,
+    ) -> Result<crate::types::PurchaseOutcome, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::POST,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "org/factory/jobs/{job_id}/quotes/{quote_id}/pay"
+                    .replace("{job_id}", &format!("{}", job_id))
+                    .replace("{quote_id}", &format!("{}", quote_id))
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
@@ -797,6 +1036,164 @@ impl Factory {
         }
     }
 
+    #[doc = "List paid Factory invoices for your account.\n\n**Parameters:**\n\n- `limit: \
+             Option<u32>`: Maximum number of items returned by a single call\n- `page_token: \
+             Option<String>`: Token returned by previous call to retrieve the subsequent \
+             page\n\n```rust,no_run\nuse futures_util::TryStreamExt;\nasync fn \
+             example_factory_list_user_invoices_stream() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let mut factory = client.factory();\n    let \
+             mut stream = factory.list_user_invoices_stream(Some(4 as u32));\n    loop {\n        \
+             match stream.try_next().await {\n            Ok(Some(item)) => {\n                \
+             println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                \
+             break;\n            }\n            Err(err) => {\n                return \
+             Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn list_user_invoices<'a>(
+        &'a self,
+        limit: Option<u32>,
+        page_token: Option<String>,
+    ) -> Result<crate::types::FactoryInvoiceSummaryResultsPage, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!("{}/{}", self.client.base_url, "user/factory/invoices"),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let mut query_params = vec![];
+        if let Some(p) = limit {
+            query_params.push(("limit", format!("{}", p)));
+        }
+
+        if let Some(p) = page_token {
+            query_params.push(("page_token", p));
+        }
+
+        req = req.query(&query_params);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "List paid Factory invoices for your account.\n\n**Parameters:**\n\n- `limit: \
+             Option<u32>`: Maximum number of items returned by a single call\n- `page_token: \
+             Option<String>`: Token returned by previous call to retrieve the subsequent \
+             page\n\n```rust,no_run\nuse futures_util::TryStreamExt;\nasync fn \
+             example_factory_list_user_invoices_stream() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let mut factory = client.factory();\n    let \
+             mut stream = factory.list_user_invoices_stream(Some(4 as u32));\n    loop {\n        \
+             match stream.try_next().await {\n            Ok(Some(item)) => {\n                \
+             println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                \
+             break;\n            }\n            Err(err) => {\n                return \
+             Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    #[cfg(not(feature = "js"))]
+    pub fn list_user_invoices_stream<'a>(
+        &'a self,
+        limit: Option<u32>,
+    ) -> impl futures::Stream<
+        Item = Result<crate::types::FactoryInvoiceSummary, crate::types::error::Error>,
+    > + Unpin
+           + '_ {
+        use futures::{StreamExt, TryFutureExt, TryStreamExt};
+
+        use crate::types::paginate::Pagination;
+        let pagination_url_path = ("user/factory/invoices").to_string();
+        let mut pagination_query_params: Vec<(&str, String)> = Vec::new();
+        if let Some(p) = limit.as_ref() {
+            pagination_query_params.push(("limit", format!("{}", p)));
+        }
+
+        let stream = self
+            .list_user_invoices(limit, None)
+            .map_ok(move |result| {
+                let items = futures::stream::iter(result.items().into_iter().map(Ok));
+                let next_pages = futures::stream::try_unfold(
+                    (None, result),
+                    move |(prev_page_token, new_result)| {
+                        let pagination_url_path = pagination_url_path.clone();
+                        let pagination_query_params = pagination_query_params.clone();
+                        async move {
+                            if new_result.has_more_pages()
+                                && !new_result.items().is_empty()
+                                && prev_page_token != new_result.next_page_token()
+                            {
+                                async {
+                                    let mut req = self.client.client.request(
+                                        http::Method::GET,
+                                        format!(
+                                            "{}/{}",
+                                            self.client.base_url,
+                                            pagination_url_path.clone()
+                                        ),
+                                    );
+                                    req = req.bearer_auth(&self.client.token);
+                                    let query_params = pagination_query_params.clone();
+                                    req = req.query(&query_params);
+                                    let mut request = req.build()?;
+                                    request =
+                                        new_result.next_page_with_param(request, "page_token")?;
+                                    let resp = self.client.client.execute(request).await?;
+                                    let status = resp.status();
+                                    if status.is_success() {
+                                        let text = resp.text().await.unwrap_or_default();
+                                        serde_json::from_str(&text).map_err(|err| {
+                                            crate::types::error::Error::from_serde_error(
+                                                crate::types::error::SerdeError::new(
+                                                    text.to_string(),
+                                                    err,
+                                                ),
+                                                status,
+                                            )
+                                        })
+                                    } else {
+                                        let text = resp.text().await.unwrap_or_default();
+                                        Err(crate::types::error::Error::Server {
+                                            body: text.to_string(),
+                                            status,
+                                        })
+                                    }
+                                }
+                                .map_ok(|result: crate::types::FactoryInvoiceSummaryResultsPage| {
+                                    Some((
+                                        futures::stream::iter(result.items().into_iter().map(Ok)),
+                                        (new_result.next_page_token(), result),
+                                    ))
+                                })
+                                .await
+                            } else {
+                                Ok(None)
+                            }
+                        }
+                    },
+                )
+                .try_flatten();
+                items.chain(next_pages)
+            })
+            .try_flatten_stream();
+        #[cfg(target_arch = "wasm32")]
+        {
+            stream.boxed_local()
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            stream.boxed()
+        }
+    }
+
     #[doc = "List your personal Factory jobs.\n\nReturns jobs owned by your account, including archived jobs. Jobs with an organization owner belong to that organization, even when your account is also associated with them; use `GET /org/factory/jobs` to list those jobs. Results are paginated, newest first by default, with the job id breaking ties. Internal communication, financial details, and file storage locations are omitted.\n\n**Parameters:**\n\n- `limit: Option<u32>`: Maximum number of items returned by a single call\n- `page_token: Option<String>`: Token returned by previous call to retrieve the subsequent page\n- `sort_by: Option<crate::types::CreatedAtSortMode>`\n\n```rust,no_run\nuse futures_util::TryStreamExt;\nasync fn example_factory_list_user_jobs_stream() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let mut factory = client.factory();\n    let mut stream = factory.list_user_jobs_stream(\n        Some(4 as u32),\n        Some(kittycad::types::CreatedAtSortMode::CreatedAtDescending),\n    );\n    loop {\n        match stream.try_next().await {\n            Ok(Some(item)) => {\n                println!(\"{:?}\", item);\n            }\n            Ok(None) => {\n                break;\n            }\n            Err(err) => {\n                return Err(err.into());\n            }\n        }\n    }\n\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn list_user_jobs<'a>(
@@ -1111,6 +1508,48 @@ impl Factory {
         }
     }
 
+    #[doc = "Get an itemized paid Factory invoice for your account.\n\n**Parameters:**\n\n- \
+             `job_id: uuid::Uuid`: The requested job's identifier. \
+             (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             example_factory_get_user_invoice() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: \
+             kittycad::types::FactoryInvoiceDocument = client\n        .factory()\n        \
+             .get_user_invoice(uuid::Uuid::from_str(\n            \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn get_user_invoice<'a>(
+        &'a self,
+        job_id: uuid::Uuid,
+    ) -> Result<crate::types::FactoryInvoiceDocument, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "user/factory/jobs/{job_id}/invoice".replace("{job_id}", &format!("{}", job_id))
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
     #[doc = "Get your published Factory quote with its current shipping, tax, credits, and \
              checkout total.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job \
              being purchased. (required)\n- `payment_attempt_id: uuid::Uuid`: Identity reused by \
@@ -1171,17 +1610,16 @@ impl Factory {
         }
     }
 
-    #[doc = "Accept your current Factory quote and immediately charge your default card. \
-             Production starts only after successful payment.\n\n**Parameters:**\n\n- `job_id: \
-             uuid::Uuid`: The manufacturing job being purchased. (required)\n- \
-             `max_amount_due_cents: Option<i64>`: Maximum cash payment confirmed by the customer \
-             from the checkout preview. If the amount increases, refresh the preview before \
-             retrying acceptance.\n- `payment_attempt_id: uuid::Uuid`: Generate once for an \
-             explicit acceptance and reuse for every transport retry. A new attempt after a \
-             confirmed decline requires a new UUID. (required)\n- `quote_id: uuid::Uuid`: The \
-             exact published quote accepted by the customer. (required)\n- `use_credits: \
-             Option<bool>`: Apply available Zoo usage credits to this purchase before charging the \
-             default card.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+    #[doc = "Recover an already-paid legacy Factory invoice. For new payments, use the quote \
+             payment endpoint.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job \
+             being purchased. (required)\n- `max_amount_due_cents: Option<i64>`: Maximum cash \
+             payment confirmed by the customer from the checkout preview. If the amount increases, \
+             refresh the preview before retrying acceptance.\n- `payment_attempt_id: uuid::Uuid`: \
+             Generate once for an explicit acceptance and reuse for every transport retry. A new \
+             attempt after a confirmed decline requires a new UUID. (required)\n- `quote_id: \
+             uuid::Uuid`: The exact published quote accepted by the customer. (required)\n- \
+             `use_credits: Option<bool>`: Apply available Zoo usage credits to this purchase \
+             before charging the default card.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
              example_factory_accept_user_quote() -> anyhow::Result<()> {\n    let client = \
              kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::FactoryQuoteAcceptance = client\n        .factory()\n        \
@@ -1269,6 +1707,45 @@ impl Factory {
             ),
         );
         req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Pay for a personal Factory order at its reviewed total.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job being purchased. (required)\n- `quote_id: uuid::Uuid`: The exact published quote accepted by the customer. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_factory_pay_user_quote() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::PurchaseOutcome = client\n        .factory()\n        .pay_user_quote(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::FactoryPaymentAuthorization {\n                authorized_amount_cents: 4 as i64,\n                expected_payment_method_id: Some(\"some-string\".to_string()),\n                payment_attempt_id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n                tax_calculation_id: Some(\"some-string\".to_string()),\n                use_credits: true,\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn pay_user_quote<'a>(
+        &'a self,
+        job_id: uuid::Uuid,
+        quote_id: uuid::Uuid,
+        body: &crate::types::FactoryPaymentAuthorization,
+    ) -> Result<crate::types::PurchaseOutcome, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::POST,
+            format!(
+                "{}/{}",
+                self.client.base_url,
+                "user/factory/jobs/{job_id}/quotes/{quote_id}/pay"
+                    .replace("{job_id}", &format!("{}", job_id))
+                    .replace("{quote_id}", &format!("{}", quote_id))
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {

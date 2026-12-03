@@ -11,6 +11,16 @@ pub struct ListTextToCadPartsForUserParams {
     pub sort_by: Option<crate::types::CreatedAtSortMode>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct CopilotWsParams {
+    pub conversation_id: Option<uuid::Uuid>,
+    pub pr: Option<u64>,
+    pub replay: Option<bool>,
+    pub replay_attachment_ids: Option<bool>,
+    pub replay_attachment_mode: Option<crate::types::MlCopilotReplayAttachmentMode>,
+    pub replay_pagination: Option<bool>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Ml {
     pub client: Client,
@@ -740,7 +750,9 @@ impl Ml {
              those.\n\n**Parameters:**\n\n- `conversation_id: Option<uuid::Uuid>`: Conversation to \
              replay (UUID). Required when `replay` is `true`.\n- `pr: Option<u64>`: Optional Pull \
              Request number to route traffic.\n- `replay: Option<bool>`: If `true`, emit MsgPack \
-             Replay for the specified conversation and continue.\n- `replay_attachment_mode: \
+             Replay for the specified conversation and continue.\n- `replay_attachment_ids: \
+             Option<bool>`: Opt into logical attachment UUIDs on paginated metadata-only \
+             replay.\n- `replay_attachment_mode: \
              Option<crate::types::MlCopilotReplayAttachmentMode>`: Controls whether replayed \
              attachment payloads are sent in full or replaced with metadata that can be used with \
              `FetchAttachments`.\n- `replay_pagination: Option<bool>`: Opt into paginated replay. \
@@ -751,12 +763,16 @@ impl Ml {
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn copilot_ws<'a>(
         &'a self,
-        conversation_id: Option<uuid::Uuid>,
-        pr: Option<u64>,
-        replay: Option<bool>,
-        replay_attachment_mode: Option<crate::types::MlCopilotReplayAttachmentMode>,
-        replay_pagination: Option<bool>,
+        params: CopilotWsParams,
     ) -> Result<(reqwest::Upgraded, http::HeaderMap), crate::types::error::Error> {
+        let CopilotWsParams {
+            conversation_id,
+            pr,
+            replay,
+            replay_attachment_ids,
+            replay_attachment_mode,
+            replay_pagination,
+        } = params;
         let mut req = self.client.client_http1_only.request(
             http::Method::GET,
             format!("{}/{}", self.client.base_url, "ws/ml/copilot"),
@@ -773,6 +789,10 @@ impl Ml {
 
         if let Some(p) = replay {
             query_params.push(("replay", format!("{}", p)));
+        }
+
+        if let Some(p) = replay_attachment_ids {
+            query_params.push(("replay_attachment_ids", format!("{}", p)));
         }
 
         if let Some(p) = replay_attachment_mode {
