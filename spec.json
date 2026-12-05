@@ -12692,7 +12692,7 @@
           "orgs"
         ],
         "summary": "Upload source files into a Zoo-managed dataset.",
-        "description": "This endpoint accepts `multipart/form-data` where each file part becomes a source object in the dataset. Exact `<proprietary CAD filename>.json` converter dumps are also accepted and associated with their original CAD file. When both `org_dataset_cloud_projects` and `org_dataset_reference_files` are enabled for the organization, PDFs, Word/Excel documents, Markdown and images are accepted as reference files. Paths are normalized and must be relative.",
+        "description": "This endpoint accepts `multipart/form-data` where each file part becomes a source object in the dataset. Exact `<proprietary CAD filename>.json` converter dumps are also accepted and associated with their original CAD file. When `org_dataset_reference_files` is enabled for the organization, PDFs, Word/Excel documents, Markdown and images are accepted as reference files. Paths are normalized and must be relative.",
         "operationId": "upload_org_dataset_files",
         "parameters": [
           {
@@ -27690,6 +27690,124 @@
         "x-billable": false
       }
     },
+    "/user/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Listen for project changes.",
+        "description": "Streams notifications for the authenticated user's personal projects and active organization's projects.\n\nReturns text/event-stream. Authenticate with session cookies or a bearer token.\n\nWait for `ready` before loading project state with a GET. The stream sends it once its subscriptions are active. Buffer events during the GET and repeat this sequence after reconnecting. Notifications are best effort and may be duplicated or arrive out of order. Missed events are not replayed; Last-Event-ID is ignored.\n\nNamed events carry an ApiEvent JSON object. Supported events are project_changed, project_metadata_changed, project_access_changed, and project_deleted. A null changes list requires a full project manifest read. File IDs in project_changed belong to its immutable revision; use that version's download endpoint to read the notified bytes.",
+        "operationId": "user_events",
+        "responses": {
+          "200": {
+            "description": "Live project notifications over SSE.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-event-schema": {
+                  "$ref": "#/components/schemas/ApiEvent"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_user_events",
+        "responses": {
+          "204": {
+            "description": "resource updated",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
     "/user/extended": {
       "get": {
         "tags": [
@@ -34779,8 +34897,8 @@
         "tags": [
           "projects"
         ],
-        "summary": "Rename a library owned by the user or their active organization.",
-        "description": "Send JSON containing `name` and `expected_revision`, using the library's `revision` from the last library list response. The personal owner or an admin of the active organization can rename the library. Names follow the same validation and uniqueness rules as library creation.\n\nHTTP 200 returns the updated library and revision. A stale revision or duplicate name returns HTTP 409; refresh the library list before deciding whether to retry. Renaming keeps the library ID, ownership, and project assignments unchanged.\n\nRenaming doesn't change the library's source.",
+        "summary": "Update a library owned by the user or their active organization.",
+        "description": "Send `expected_revision` from the last library response and at least one of `name` or `description`. Send a Markdown string to set the description, or `null` to clear it. Omitted fields retain their existing values. The personal owner or an admin of the active organization can update the library. Names follow the same validation and uniqueness rules as library creation.\n\nHTTP 200 returns the updated library and revision. A stale revision or duplicate name returns HTTP 409; refresh the library list before deciding whether to retry. Updating keeps the library ID, ownership, and project assignments unchanged.\n\nUpdating doesn't change the library's source.",
         "operationId": "rename_project_library",
         "parameters": [
           {
@@ -41199,7 +41317,7 @@
           "ml"
         ],
         "summary": "Open a websocket to a Zookeeper agent instance.",
-        "description": "Remember to authenticate before sending messages. [For WebSockets it's a little different.](/docs/developer-tools/api/authentication?lang=curl#websockets)\n\nAs with all Zoo WebSockets, you must implement a ping-pong interval / heartbeat to keep the connection open. This involves a simple `{ type: \"ping\" }` every ~5s and **check that a `{ pong: {} } ` is received**.\n\nFor the \"standard experience\" where the agent continues off conversations, you'll want to set the `replay` query string param to `true` and record \"conversation ids\", which are then passed as the other query string parameter.\n\nA list of past conversations can be fetch from [/ml/conversations](/docs/developer-tools/api/ml/list-conversations?lang=curl).\n\nThe general use-case is to fire off `{ type: \"user\", content: \"my prompt goes here\" }` messages and interpret the various message types that return.\n\nNotable behavior: **ONLY KCL IS RETURNED.** It's a common misunderstanding that Zookeeper returns models in formats such as STEP and STL directly. This is incorrect. All outputs are in KCL, which can then be fed into the [Engine API](/docs/developer-tools/engine-api) (specifically the `exec_kcl_project` command) or the [Zoo CLI](/docs/developer-tools/cli/manual) (`zoo kcl snapshot ...`).\n\nIn the future we may add a more direct method, but you can always rely on those.",
+        "description": "Remember to authenticate before sending messages. [For WebSockets it's a little different.](/docs/developer-tools/api/authentication?lang=curl#websockets)\n\nAs with all Zoo WebSockets, you must implement a ping-pong interval / heartbeat to keep the connection open. This involves a simple `{ type: \"ping\" }` every ~5s and **check that a `{ pong: {} } ` is received**.\n\nFor the \"standard experience\" where the agent continues off conversations, you'll want to set the `replay` query string param to `true` and record \"conversation ids\", which are then passed as the other query string parameter.\n\nA list of past conversations can be fetch from [/ml/conversations](/docs/developer-tools/api/ml/list-conversations?lang=curl).\n\nThe general use-case is to fire off `{ type: \"user\", content: \"my prompt goes here\" }` messages and interpret the various message types that return.\n\nFresh user message content is limited to 5,000 UTF-16 code units, matching JavaScript string length. Larger prompts receive an error before a turn starts; send larger text through `additional_files` instead. Attached files, project context, and replayed conversation history are outside this limit.\n\nNotable behavior: **ONLY KCL IS RETURNED.** It's a common misunderstanding that Zookeeper returns models in formats such as STEP and STL directly. This is incorrect. All outputs are in KCL, which can then be fed into the [Engine API](/docs/developer-tools/engine-api) (specifically the `exec_kcl_project` command) or the [Zoo CLI](/docs/developer-tools/cli/manual) (`zoo kcl snapshot ...`).\n\nIn the future we may add a more direct method, but you can always rely on those.",
         "operationId": "ml_copilot_ws",
         "parameters": [
           {
@@ -43133,6 +43251,141 @@
         "required": [
           "error_code",
           "message"
+        ]
+      },
+      "ApiEvent": {
+        "description": "Resource notifications supported by the event stream.",
+        "oneOf": [
+          {
+            "description": "A current project snapshot was saved, including initial creation.",
+            "type": "object",
+            "properties": {
+              "changes": {
+                "nullable": true,
+                "description": "Changed and removed files, or null when a full manifest refresh is needed.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProjectFileChange"
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "parent_revision": {
+                "nullable": true,
+                "description": "Version used as the base for the changes, absent on creation.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "project_id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "revision": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_changed"
+                ]
+              }
+            },
+            "required": [
+              "created_at",
+              "id",
+              "project_id",
+              "revision",
+              "type"
+            ]
+          },
+          {
+            "description": "Project metadata changed without a content save.",
+            "type": "object",
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "project_id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_metadata_changed"
+                ]
+              }
+            },
+            "required": [
+              "created_at",
+              "id",
+              "project_id",
+              "type"
+            ]
+          },
+          {
+            "description": "Project ownership changed. Refetch it to check current access.",
+            "type": "object",
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "project_id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_access_changed"
+                ]
+              }
+            },
+            "required": [
+              "created_at",
+              "id",
+              "project_id",
+              "type"
+            ]
+          },
+          {
+            "description": "A project was deleted.",
+            "type": "object",
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "project_id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project_deleted"
+                ]
+              }
+            },
+            "required": [
+              "created_at",
+              "id",
+              "project_id",
+              "type"
+            ]
+          }
         ]
       },
       "ApiToken": {
@@ -45568,7 +45821,7 @@
         }
       },
       "CodeLanguage": {
-        "description": "The language code is written in.\n\n<details><summary>JSON schema</summary>\n\n```json { \"description\": \"The language code is written in.\", \"oneOf\": [ { \"description\": \"The `go` programming language.\", \"type\": \"string\", \"enum\": [ \"go\" ] }, { \"description\": \"The `python` programming language.\", \"type\": \"string\", \"enum\": [ \"python\" ] }, { \"description\": \"The `node` programming language.\", \"type\": \"string\", \"enum\": [ \"node\" ] } ] } ``` </details>",
+        "description": "The language code is written in.",
         "oneOf": [
           {
             "description": "The `go` programming language.",
@@ -45594,7 +45847,7 @@
         ]
       },
       "CodeOption": {
-        "description": "`CodeOption`\n\n<details><summary>JSON schema</summary>\n\n```json { \"type\": \"string\", \"enum\": [ \"parse\", \"mock_execute\", \"execute\" ] } ``` </details>",
+        "description": "`CodeOption`",
         "type": "string",
         "enum": [
           "parse",
@@ -45603,7 +45856,7 @@
         ]
       },
       "CodeOutput": {
-        "description": "Output of the code being executed.\n\n<details><summary>JSON schema</summary>\n\n```json { \"description\": \"Output of the code being executed.\", \"type\": \"object\", \"properties\": { \"output_files\": { \"description\": \"The contents of the files requested if they were passed.\", \"type\": \"array\", \"items\": { \"$ref\": \"#/components/schemas/OutputFile\" } }, \"stderr\": { \"description\": \"The stderr of the code.\", \"default\": \"\", \"type\": \"string\" }, \"stdout\": { \"description\": \"The stdout of the code.\", \"default\": \"\", \"type\": \"string\" } } } ``` </details>",
+        "description": "Output of the code being executed.",
         "type": "object",
         "properties": {
           "output_files": {
@@ -46155,6 +46408,11 @@
         "description": "Request to create a cloud project library.",
         "type": "object",
         "properties": {
+          "description": {
+            "nullable": true,
+            "description": "Optional description in Markdown.",
+            "type": "string"
+          },
           "name": {
             "description": "Display name for the library.",
             "type": "string"
@@ -50229,13 +50487,6 @@
             "type": "string",
             "enum": [
               "hosted_mcp"
-            ]
-          },
-          {
-            "description": "Store org dataset conversions in organization-shared cloud project libraries.",
-            "type": "string",
-            "enum": [
-              "org_dataset_cloud_projects"
             ]
           },
           {
@@ -67147,7 +67398,7 @@
         ]
       },
       "OutputFile": {
-        "description": "Output file contents.\n\n<details><summary>JSON schema</summary>\n\n```json { \"description\": \"Output file contents.\", \"type\": \"object\", \"properties\": { \"contents\": { \"description\": \"The contents of the file. This is base64 encoded so we can ensure it is UTF-8 for JSON.\", \"type\": \"string\" }, \"name\": { \"description\": \"The name of the file.\", \"default\": \"\", \"type\": \"string\" } } } ``` </details>",
+        "description": "Output file contents.",
         "type": "object",
         "properties": {
           "contents": {
@@ -68760,6 +69011,30 @@
           "projected_points"
         ]
       },
+      "ProjectFileChange": {
+        "description": "A file added, replaced, or removed in a saved project snapshot.",
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "nullable": true,
+            "description": "File ID in the saved version. Null means the path was removed.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "relative_path": {
+            "description": "Relative file path in the project.",
+            "type": "string"
+          },
+          "sha256": {
+            "nullable": true,
+            "description": "Hex-encoded SHA-256 of the new contents, when known.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relative_path"
+        ]
+      },
       "ProjectFileResponse": {
         "description": "Owner-visible metadata for one stored project file.",
         "type": "object",
@@ -68832,7 +69107,7 @@
         "type": "object",
         "properties": {
           "can_manage": {
-            "description": "Whether the caller may rename or delete this library.",
+            "description": "Whether the caller may update or delete this library.",
             "type": "boolean"
           },
           "created_at": {
@@ -68840,6 +69115,11 @@
             "description": "When the library was created.",
             "type": "string",
             "format": "date-time"
+          },
+          "description": {
+            "nullable": true,
+            "description": "Description in Markdown, if set.",
+            "type": "string"
           },
           "id": {
             "description": "Unique library identifier.",
@@ -68863,7 +69143,7 @@
             ]
           },
           "revision": {
-            "description": "Opaque revision token required when renaming or deleting the library.",
+            "description": "Opaque revision token required when updating or deleting the library.",
             "type": "string"
           },
           "source": {
@@ -70586,21 +70866,26 @@
         "type": "object"
       },
       "RenameProjectLibraryRequest": {
-        "description": "Request to rename a cloud project library.",
+        "description": "Request to update a cloud project library.",
         "type": "object",
         "properties": {
+          "description": {
+            "nullable": true,
+            "description": "Markdown description. Omit to keep the current value or send null to clear it.",
+            "type": "string"
+          },
           "expected_revision": {
             "description": "Revision returned by the last library read.",
             "type": "string"
           },
           "name": {
-            "description": "New display name.",
+            "nullable": true,
+            "description": "New display name. Omit to keep the current name.",
             "type": "string"
           }
         },
         "required": [
-          "expected_revision",
-          "name"
+          "expected_revision"
         ]
       },
       "Revolve": {
@@ -76954,6 +77239,10 @@
       "externalDocs": {
         "url": "https://zoo.dev/docs/api/constant"
       }
+    },
+    {
+      "name": "events",
+      "description": "Phase 1 provides live notifications published in the same API region as the authenticated event stream. Changes published in other regions are not pushed."
     },
     {
       "name": "executor",
