@@ -816,7 +816,8 @@ impl Projects {
              fn example_projects_create_library() -> anyhow::Result<()> {\n    let client = \
              kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::ProjectLibraryResponse = client\n        .projects()\n        \
-             .create_library(&kittycad::types::CreateProjectLibraryRequest {\n            name: \
+             .create_library(&kittycad::types::CreateProjectLibraryRequest {\n            \
+             description: Some(\"some-string\".to_string()),\n            name: \
              \"some-string\".to_string(),\n            scope: \
              kittycad::types::ProjectLibraryScope::Organization,\n            source: \
              Some(kittycad::types::KclProjectLibrarySource::FactoryPortal),\n        })\n        \
@@ -896,7 +897,27 @@ impl Projects {
         }
     }
 
-    #[doc = "Rename a library owned by the user or their active organization.\n\nSend JSON containing `name` and `expected_revision`, using the library's `revision` from the last library list response. The personal owner or an admin of the active organization can rename the library. Names follow the same validation and uniqueness rules as library creation.\n\nHTTP 200 returns the updated library and revision. A stale revision or duplicate name returns HTTP 409; refresh the library list before deciding whether to retry. Renaming keeps the library ID, ownership, and project assignments unchanged.\n\nRenaming doesn't change the library's source.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_projects_rename_library() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ProjectLibraryResponse = client\n        .projects()\n        .rename_library(\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::RenameProjectLibraryRequest {\n                expected_revision: \"some-string\".to_string(),\n                name: \"some-string\".to_string(),\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Update a library owned by the user or their active organization.\n\nSend \
+             `expected_revision` from the last library response and at least one of `name` or \
+             `description`. Send a Markdown string to set the description, or `null` to clear it. \
+             Omitted fields retain their existing values. The personal owner or an admin of the \
+             active organization can update the library. Names follow the same validation and \
+             uniqueness rules as library creation.\n\nHTTP 200 returns the updated library and \
+             revision. A stale revision or duplicate name returns HTTP 409; refresh the library \
+             list before deciding whether to retry. Updating keeps the library ID, ownership, and \
+             project assignments unchanged.\n\nUpdating doesn't change the library's \
+             source.\n\n**Parameters:**\n\n- `id: uuid::Uuid`: The identifier. \
+             (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             example_projects_rename_library() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: \
+             kittycad::types::ProjectLibraryResponse = client\n        .projects()\n        \
+             .rename_library(\n            \
+             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            \
+             &kittycad::types::RenameProjectLibraryRequest {\n                description: \
+             Some(\"some-string\".to_string()),\n                expected_revision: \
+             \"some-string\".to_string(),\n                name: \
+             Some(\"some-string\".to_string()),\n            },\n        )\n        .await?;\n    \
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn rename_library<'a>(
         &'a self,
