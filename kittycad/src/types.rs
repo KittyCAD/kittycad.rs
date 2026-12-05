@@ -2792,6 +2792,59 @@ impl tabled::Tabled for ApiError {
     }
 }
 
+#[doc = "Resource notifications supported by the event stream."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+#[serde(tag = "type")]
+pub enum ApiEvent {
+    #[doc = "A current project snapshot was saved, including initial creation."]
+    #[serde(rename = "project_changed")]
+    ProjectChanged {
+        #[doc = "Changed and removed files, or null when a full manifest refresh is needed."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        changes: Option<Vec<ProjectFileChange>>,
+        created_at: chrono::DateTime<chrono::Utc>,
+        #[doc = "A UUID usually v4 or v7"]
+        id: uuid::Uuid,
+        #[doc = "Version used as the base for the changes, absent on creation."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_revision: Option<uuid::Uuid>,
+        #[doc = "A UUID usually v4 or v7"]
+        project_id: uuid::Uuid,
+        #[doc = "A UUID usually v4 or v7"]
+        revision: uuid::Uuid,
+    },
+    #[doc = "Project metadata changed without a content save."]
+    #[serde(rename = "project_metadata_changed")]
+    ProjectMetadataChanged {
+        created_at: chrono::DateTime<chrono::Utc>,
+        #[doc = "A UUID usually v4 or v7"]
+        id: uuid::Uuid,
+        #[doc = "A UUID usually v4 or v7"]
+        project_id: uuid::Uuid,
+    },
+    #[doc = "Project ownership changed. Refetch it to check current access."]
+    #[serde(rename = "project_access_changed")]
+    ProjectAccessChanged {
+        created_at: chrono::DateTime<chrono::Utc>,
+        #[doc = "A UUID usually v4 or v7"]
+        id: uuid::Uuid,
+        #[doc = "A UUID usually v4 or v7"]
+        project_id: uuid::Uuid,
+    },
+    #[doc = "A project was deleted."]
+    #[serde(rename = "project_deleted")]
+    ProjectDeleted {
+        created_at: chrono::DateTime<chrono::Utc>,
+        #[doc = "A UUID usually v4 or v7"]
+        id: uuid::Uuid,
+        #[doc = "A UUID usually v4 or v7"]
+        project_id: uuid::Uuid,
+    },
+}
+
 #[doc = "An API token.\n\nThese are used to authenticate users with Bearer authentication."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -5137,12 +5190,7 @@ impl tabled::Tabled for ClosestEdge {
     }
 }
 
-#[doc = "The language code is written in.\n\n<details><summary>JSON schema</summary>\n\n```json { \
-         \"description\": \"The language code is written in.\", \"oneOf\": [ { \"description\": \
-         \"The `go` programming language.\", \"type\": \"string\", \"enum\": [ \"go\" ] }, { \
-         \"description\": \"The `python` programming language.\", \"type\": \"string\", \"enum\": \
-         [ \"python\" ] }, { \"description\": \"The `node` programming language.\", \"type\": \
-         \"string\", \"enum\": [ \"node\" ] } ] } ``` </details>"]
+#[doc = "The language code is written in."]
 #[derive(
     serde :: Serialize,
     serde :: Deserialize,
@@ -5171,8 +5219,7 @@ pub enum CodeLanguage {
     Node,
 }
 
-#[doc = "`CodeOption`\n\n<details><summary>JSON schema</summary>\n\n```json { \"type\": \
-         \"string\", \"enum\": [ \"parse\", \"mock_execute\", \"execute\" ] } ``` </details>"]
+#[doc = "`CodeOption`"]
 #[derive(
     serde :: Serialize,
     serde :: Deserialize,
@@ -5198,13 +5245,7 @@ pub enum CodeOption {
     Execute,
 }
 
-#[doc = "Output of the code being executed.\n\n<details><summary>JSON schema</summary>\n\n```json \
-         { \"description\": \"Output of the code being executed.\", \"type\": \"object\", \
-         \"properties\": { \"output_files\": { \"description\": \"The contents of the files \
-         requested if they were passed.\", \"type\": \"array\", \"items\": { \"$ref\": \
-         \"#/components/schemas/OutputFile\" } }, \"stderr\": { \"description\": \"The stderr of \
-         the code.\", \"default\": \"\", \"type\": \"string\" }, \"stdout\": { \"description\": \
-         \"The stdout of the code.\", \"default\": \"\", \"type\": \"string\" } } } ``` </details>"]
+#[doc = "Output of the code being executed."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
@@ -6064,6 +6105,9 @@ impl tabled::Tabled for CreatePlanarSurface {
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct CreateProjectLibraryRequest {
+    #[doc = "Optional description in Markdown."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[doc = "Display name for the library."]
     pub name: String,
     #[doc = "Whether the library belongs to the user or their active organization."]
@@ -6085,9 +6129,14 @@ impl std::fmt::Display for CreateProjectLibraryRequest {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for CreateProjectLibraryRequest {
-    const LENGTH: usize = 3;
+    const LENGTH: usize = 4;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
+            if let Some(description) = &self.description {
+                format!("{:?}", description).into()
+            } else {
+                String::new().into()
+            },
             self.name.clone().into(),
             format!("{:?}", self.scope).into(),
             if let Some(source) = &self.source {
@@ -6099,7 +6148,12 @@ impl tabled::Tabled for CreateProjectLibraryRequest {
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["name".into(), "scope".into(), "source".into()]
+        vec![
+            "description".into(),
+            "name".into(),
+            "scope".into(),
+            "source".into(),
+        ]
     }
 }
 
@@ -12196,10 +12250,6 @@ pub enum Feature {
     #[serde(rename = "hosted_mcp")]
     #[display("hosted_mcp")]
     HostedMcp,
-    #[doc = "Store org dataset conversions in organization-shared cloud project libraries."]
-    #[serde(rename = "org_dataset_cloud_projects")]
-    #[display("org_dataset_cloud_projects")]
-    OrgDatasetCloudProjects,
     #[doc = "Ingest documents and images in org datasets using cloud projects."]
     #[serde(rename = "org_dataset_reference_files")]
     #[display("org_dataset_reference_files")]
@@ -23194,11 +23244,7 @@ pub enum OriginType {
     },
 }
 
-#[doc = "Output file contents.\n\n<details><summary>JSON schema</summary>\n\n```json { \
-         \"description\": \"Output file contents.\", \"type\": \"object\", \"properties\": { \
-         \"contents\": { \"description\": \"The contents of the file. This is base64 encoded so we \
-         can ensure it is UTF-8 for JSON.\", \"type\": \"string\" }, \"name\": { \"description\": \
-         \"The name of the file.\", \"default\": \"\", \"type\": \"string\" } } } ``` </details>"]
+#[doc = "Output file contents."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
@@ -25027,6 +25073,55 @@ impl tabled::Tabled for ProjectEntityToPlane {
     }
 }
 
+#[doc = "A file added, replaced, or removed in a saved project snapshot."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ProjectFileChange {
+    #[doc = "File ID in the saved version. Null means the path was removed."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<uuid::Uuid>,
+    #[doc = "Relative file path in the project."]
+    pub relative_path: String,
+    #[doc = "Hex-encoded SHA-256 of the new contents, when known."]
+    #[serde(rename = "sha256", default, skip_serializing_if = "Option::is_none")]
+    pub sha_256: Option<String>,
+}
+
+impl std::fmt::Display for ProjectFileChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ProjectFileChange {
+    const LENGTH: usize = 3;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(file_id) = &self.file_id {
+                format!("{:?}", file_id).into()
+            } else {
+                String::new().into()
+            },
+            self.relative_path.clone().into(),
+            if let Some(sha_256) = &self.sha_256 {
+                format!("{:?}", sha_256).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["file_id".into(), "relative_path".into(), "sha_256".into()]
+    }
+}
+
 #[doc = "Owner-visible metadata for one stored project file."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -25104,10 +25199,13 @@ impl tabled::Tabled for ProjectFileResponse {
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct ProjectLibraryResponse {
-    #[doc = "Whether the caller may rename or delete this library."]
+    #[doc = "Whether the caller may update or delete this library."]
     pub can_manage: bool,
     #[doc = "When the library was created."]
     pub created_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Description in Markdown, if set."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[doc = "Unique library identifier."]
     pub id: uuid::Uuid,
     #[doc = "Display name, preserving the owner's capitalization."]
@@ -25115,7 +25213,7 @@ pub struct ProjectLibraryResponse {
     #[doc = "Organization owner; null for a personal library."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub org_id: Option<uuid::Uuid>,
-    #[doc = "Opaque revision token required when renaming or deleting the library."]
+    #[doc = "Opaque revision token required when updating or deleting the library."]
     pub revision: String,
     #[doc = "Application that created the library. Cannot be changed after creation."]
     pub source: KclProjectLibrarySource,
@@ -25138,11 +25236,16 @@ impl std::fmt::Display for ProjectLibraryResponse {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for ProjectLibraryResponse {
-    const LENGTH: usize = 9;
+    const LENGTH: usize = 10;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.can_manage).into(),
             format!("{:?}", self.created_at).into(),
+            if let Some(description) = &self.description {
+                format!("{:?}", description).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.id).into(),
             self.name.clone().into(),
             if let Some(org_id) = &self.org_id {
@@ -25165,6 +25268,7 @@ impl tabled::Tabled for ProjectLibraryResponse {
         vec![
             "can_manage".into(),
             "created_at".into(),
+            "description".into(),
             "id".into(),
             "name".into(),
             "org_id".into(),
@@ -27126,15 +27230,19 @@ impl tabled::Tabled for RemoveSceneObjects {
     }
 }
 
-#[doc = "Request to rename a cloud project library."]
+#[doc = "Request to update a cloud project library."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
 pub struct RenameProjectLibraryRequest {
+    #[doc = "Markdown description. Omit to keep the current value or send null to clear it."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[doc = "Revision returned by the last library read."]
     pub expected_revision: String,
-    #[doc = "New display name."]
-    pub name: String,
+    #[doc = "New display name. Omit to keep the current name."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 impl std::fmt::Display for RenameProjectLibraryRequest {
@@ -27149,16 +27257,29 @@ impl std::fmt::Display for RenameProjectLibraryRequest {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for RenameProjectLibraryRequest {
-    const LENGTH: usize = 2;
+    const LENGTH: usize = 3;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
+            if let Some(description) = &self.description {
+                format!("{:?}", description).into()
+            } else {
+                String::new().into()
+            },
             self.expected_revision.clone().into(),
-            self.name.clone().into(),
+            if let Some(name) = &self.name {
+                format!("{:?}", name).into()
+            } else {
+                String::new().into()
+            },
         ]
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["expected_revision".into(), "name".into()]
+        vec![
+            "description".into(),
+            "expected_revision".into(),
+            "name".into(),
+        ]
     }
 }
 
