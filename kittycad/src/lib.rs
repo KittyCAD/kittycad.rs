@@ -77,6 +77,9 @@ pub mod api_calls;
 /// FROM: <https://zoo.dev/docs/api/api-tokens>
 #[cfg(feature = "requests")]
 pub mod api_tokens;
+/// Phase 1 provides live notifications published in the same API region as the authenticated event stream. Changes published in other regions are not pushed.
+#[cfg(feature = "requests")]
+pub mod events;
 /// Endpoints that allow for code execution or creation of code execution environments.
 ///
 /// FROM: <https://zoo.dev/docs/api/executor>
@@ -449,6 +452,11 @@ impl Client {
     /// FROM: <https://zoo.dev/docs/api/api-tokens>
     pub fn api_tokens(&self) -> api_tokens::ApiTokens {
         api_tokens::ApiTokens::new(self.clone())
+    }
+
+    /// Phase 1 provides live notifications published in the same API region as the authenticated event stream. Changes published in other regions are not pushed.
+    pub fn events(&self) -> events::Events {
+        events::Events::new(self.clone())
     }
 
     /// Endpoints that allow for code execution or creation of code execution environments.

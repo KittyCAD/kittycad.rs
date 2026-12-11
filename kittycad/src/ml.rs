@@ -740,19 +740,22 @@ impl Ml {
              string parameter.\n\nA list of past conversations can be fetch from \
              [/ml/conversations](/docs/developer-tools/api/ml/list-conversations?lang=curl).\n\\
              nThe general use-case is to fire off `{ type: \"user\", content: \"my prompt goes \
-             here\" }` messages and interpret the various message types that return.\n\nNotable \
-             behavior: **ONLY KCL IS RETURNED.** It's a common misunderstanding that Zookeeper \
-             returns models in formats such as STEP and STL directly. This is incorrect. All \
-             outputs are in KCL, which can then be fed into the [Engine \
-             API](/docs/developer-tools/engine-api) (specifically the `exec_kcl_project` command) \
-             or the [Zoo CLI](/docs/developer-tools/cli/manual) (`zoo kcl snapshot ...`).\n\nIn \
-             the future we may add a more direct method, but you can always rely on \
-             those.\n\n**Parameters:**\n\n- `conversation_id: Option<uuid::Uuid>`: Conversation to \
-             replay (UUID). Required when `replay` is `true`.\n- `pr: Option<u64>`: Optional Pull \
-             Request number to route traffic.\n- `replay: Option<bool>`: If `true`, emit MsgPack \
-             Replay for the specified conversation and continue.\n- `replay_attachment_ids: \
-             Option<bool>`: Opt into logical attachment UUIDs on paginated metadata-only \
-             replay.\n- `replay_attachment_mode: \
+             here\" }` messages and interpret the various message types that return.\n\nFresh user \
+             message content is limited to 5,000 UTF-16 code units, matching JavaScript string \
+             length. Larger prompts receive an error before a turn starts; send larger text \
+             through `additional_files` instead. Attached files, project context, and replayed \
+             conversation history are outside this limit.\n\nNotable behavior: **ONLY KCL IS \
+             RETURNED.** It's a common misunderstanding that Zookeeper returns models in formats \
+             such as STEP and STL directly. This is incorrect. All outputs are in KCL, which can \
+             then be fed into the [Engine API](/docs/developer-tools/engine-api) (specifically the \
+             `exec_kcl_project` command) or the [Zoo CLI](/docs/developer-tools/cli/manual) (`zoo \
+             kcl snapshot ...`).\n\nIn the future we may add a more direct method, but you can \
+             always rely on those.\n\n**Parameters:**\n\n- `conversation_id: Option<uuid::Uuid>`: \
+             Conversation to replay (UUID). Required when `replay` is `true`.\n- `pr: \
+             Option<u64>`: Optional Pull Request number to route traffic.\n- `replay: \
+             Option<bool>`: If `true`, emit MsgPack Replay for the specified conversation and \
+             continue.\n- `replay_attachment_ids: Option<bool>`: Opt into logical attachment UUIDs \
+             on paginated metadata-only replay.\n- `replay_attachment_mode: \
              Option<crate::types::MlCopilotReplayAttachmentMode>`: Controls whether replayed \
              attachment payloads are sent in full or replaced with metadata that can be used with \
              `FetchAttachments`.\n- `replay_pagination: Option<bool>`: Opt into paginated replay. \
