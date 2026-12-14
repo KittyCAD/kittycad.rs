@@ -693,13 +693,18 @@ async fn test_modeling_websocket() {
 
 #[cfg(all(feature = "retry", not(target_arch = "wasm32")))]
 #[tokio::test]
-async fn test_retry_skips_uncloneable_bodies() {
+async fn test_retry_requires_idempotent_method_and_cloneable_body() {
     use std::sync::{
         atomic::{AtomicUsize, Ordering},
         Arc,
     };
 
-    struct TransientResponse(Arc<AtomicUsize>);
+    use reqwest::Method;
+
+    struct TransientResponse {
+        attempts: Arc<AtomicUsize>,
+        status: u16,
+    }
 
     #[async_trait::async_trait]
     impl reqwest_middleware::Middleware for TransientResponse {
@@ -709,23 +714,35 @@ async fn test_retry_skips_uncloneable_bodies() {
             _extensions: &mut http::Extensions,
             _next: reqwest_middleware::Next<'_>,
         ) -> reqwest_middleware::Result<reqwest::Response> {
-            let attempt = self.0.fetch_add(1, Ordering::SeqCst);
+            let attempt = self.attempts.fetch_add(1, Ordering::SeqCst);
             Ok(http::Response::builder()
-                .status(if attempt == 0 { 503 } else { 200 })
+                .status(if attempt == 0 { self.status } else { 200 })
                 .body("")
                 .unwrap()
                 .into())
         }
     }
 
-    for multipart in [true, false] {
+    for (method, multipart, status, expected_attempts) in [
+        (Method::POST, false, 500, 1),
+        (Method::POST, false, 429, 1),
+        (Method::PATCH, false, 500, 1),
+        (Method::GET, false, 500, 2),
+        (Method::DELETE, false, 429, 2),
+        (Method::PUT, false, 503, 2),
+        (Method::PUT, true, 503, 1),
+        (Method::POST, true, 503, 1),
+    ] {
         let client = crate::Client::new("test-token");
         for transport in [client.client, client.client_http1_only] {
             let attempts = Arc::new(AtomicUsize::new(0));
             let transport = reqwest_middleware::ClientBuilder::from_client(transport)
-                .with(TransientResponse(attempts.clone()))
+                .with(TransientResponse {
+                    attempts: attempts.clone(),
+                    status,
+                })
                 .build();
-            let request = transport.post("http://localhost/upload");
+            let request = transport.request(method.clone(), "http://localhost/upload");
             let request = if multipart {
                 request.multipart(reqwest::multipart::Form::new().text("file", "contents"))
             } else {
@@ -736,13 +753,11 @@ async fn test_retry_skips_uncloneable_bodies() {
             assert_eq!(request.try_clone().is_none(), multipart);
 
             let response = transport.execute(request).await.unwrap();
+            let expected_status = if expected_attempts == 1 { status } else { 200 };
             assert_eq!(
-                response.status().as_u16(),
-                if multipart { 503 } else { 200 }
-            );
-            assert_eq!(
-                attempts.load(Ordering::SeqCst),
-                if multipart { 1 } else { 2 }
+                (attempts.load(Ordering::SeqCst), response.status().as_u16()),
+                (expected_attempts, expected_status),
+                "{method} {status} multipart={multipart}"
             );
         }
     }

@@ -53,7 +53,7 @@ fn generate_client_functions(opts: &crate::Opts) -> String {
 }
 
 const RETRY_IF_CLONEABLE: &str = r#"
-/// Retry only requests whose bodies can be replayed.
+/// Retry only idempotent requests whose bodies can be replayed.
 #[cfg(all(feature = "requests", feature = "retry"))]
 struct RetryIfCloneable<T>(T);
 
@@ -67,10 +67,10 @@ impl<T: reqwest_middleware::Middleware> reqwest_middleware::Middleware for Retry
         extensions: &mut http::Extensions,
         next: reqwest_middleware::Next<'_>,
     ) -> reqwest_middleware::Result<reqwest::Response> {
-        if req.try_clone().is_some() {
+        if req.method().is_idempotent() && req.try_clone().is_some() {
             self.0.handle(req, extensions, next).await
         } else {
-            // Streaming bodies cannot be replayed, but must still be sent once.
+            // Send non-idempotent requests and streaming bodies only once.
             next.run(req, extensions).await
         }
     }
