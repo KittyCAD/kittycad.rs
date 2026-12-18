@@ -2086,7 +2086,7 @@
           "executor"
         ],
         "summary": "Submit an execution job.",
-        "description": "Requires the execution_jobs feature for the active user or organization. Retry a submission with the same Idempotency-Key and request body to recover the original job.",
+        "description": "Retry a submission with the same Idempotency-Key and request body to recover the original job.",
         "operationId": "create_execution_job",
         "parameters": [
           {
@@ -3640,7 +3640,7 @@
           "file"
         ],
         "summary": "Convert CAD file with defaults.",
-        "description": "If you wish to specify the conversion options, use the `/file/conversion` endpoint instead.\n\nConvert a CAD file from one format to another. If the file being converted is larger than 25MB, it will be performed asynchronously.\n\nIf the conversion is performed synchronously, the contents of the converted file (`output`) will be returned as a base64 encoded string.\n\nIf the operation is performed asynchronously, the `id` of the operation will be returned. You can use the `id` returned from the request to get status information about the async operation from the `/async/operations/{id}` endpoint.",
+        "description": "This endpoint does not accept KCL as a source format. If you wish to specify the conversion options, use the `/file/conversion` endpoint instead.\n\nConvert a CAD file from one format to another. If the file being converted is larger than 25MB, it will be performed asynchronously.\n\nIf the conversion is performed synchronously, the contents of the converted file (`output`) will be returned as a base64 encoded string.\n\nIf the operation is performed asynchronously, the `id` of the operation will be returned. You can use the `id` returned from the request to get status information about the async operation from the `/async/operations/{id}` endpoint.",
         "operationId": "create_file_conversion",
         "parameters": [
           {
@@ -18563,6 +18563,17 @@
         "summary": "Get the subscription for an org.",
         "description": "This endpoint requires authentication by any member of an org. It gets the subscription for the authenticated user's org.",
         "operationId": "get_org_subscription",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "checkout",
+            "description": "Resume verification for this invoice, or use \"latest\" after a lost response.",
+            "schema": {
+              "nullable": true,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "successful operation",
@@ -21365,7 +21376,7 @@
           {
             "in": "query",
             "name": "category_id",
-            "description": "Return only projects assigned to this category. Omit to return all categories.",
+            "description": "Filter by category UUID on the first request. Omit for all public projects. Invalid UUIDs return HTTP 400. Unknown UUIDs return an empty page. Inactive categories still match projects assigned to them.",
             "schema": {
               "$ref": "#/components/schemas/Uuid"
             }
@@ -26240,6 +26251,855 @@
         "x-billable": false
       }
     },
+    "/user/billing/auto-repurchase": {
+      "put": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Authorize automatic repurchase after a successful manual bundle purchase.",
+        "description": "Metered API usage that spends the last available credit can trigger one purchase of the same bundle on the same card. The total including tax cannot exceed the approved charge or the remaining period limit. A decline pauses repurchases. Enabling at zero does not initiate a charge.",
+        "operationId": "authorize_user_bundle_repurchase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepurchaseApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoRepurchase"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "delete": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Revoke permission for future repurchases. A payment already in progress may finish.",
+        "operationId": "revoke_user_bundle_repurchase",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "authorization_id",
+            "description": "The exact authorization to disable.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "successful deletion",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_user_auto_repurchase",
+        "responses": {
+          "204": {
+            "description": "resource updated",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
+    "/user/billing/bundle-purchases": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Pay for a personal bundle or resume the same payment.",
+        "description": "Show the quoted total and card before submitting. The first successful purchase switches off pay-as-you-go. Reuse the same quote ID after network errors or bank authentication. Never store the client secret or include it in a URL.",
+        "operationId": "purchase_user_bundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleCheckout"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_user_bundle_purchases",
+        "responses": {
+          "204": {
+            "description": "resource updated",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
+    "/user/billing/bundle-quotes": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Quote a personal credit bundle, including tax and the saved card to charge.",
+        "operationId": "quote_user_bundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleQuote"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_user_bundle_quotes",
+        "responses": {
+          "204": {
+            "description": "resource updated",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
+    "/user/billing/bundles": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Get your personal credit bundle offers, recent purchases and repurchase settings.",
+        "description": "General credits can also fund Factory orders and existing usage invoices. Checking this page never charges a payment method.",
+        "operationId": "get_user_bundles",
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleOverview"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_user_bundles",
+        "responses": {
+          "204": {
+            "description": "resource updated",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
     "/user/billing/usage-collection-threshold": {
       "get": {
         "tags": [
@@ -28452,8 +29312,8 @@
           "factory",
           "hidden"
         ],
-        "summary": "Submit a part for manufacturing. Requires a signed-in Zoo account.",
-        "description": "The request is `multipart/form-data`: - one JSON part named `body` (`FactoryIntakeForm`) whose `fields` object holds   intake data (material, finish, quantity, notes, …). Material and finish   are required customer-visible catalog names; all other fields are stored   verbatim so they can be added or renamed without an API change.   The same JSON part requires `shipping_address_revision_id` and `is_expedited`.   First create a delivery address through `/user/addresses` or `/org/addresses`   for the job's owner, then submit its `revision_id`, not its stable card `id`.   All delivery fields except company and street2 are required for Factory.   `is_expedited` is required and accepts booleans or the exact strings \"true\"/\"false\".   The job pins that revision without changing billing or following later address-book edits. - one or more file parts (any part name). At least one file is required.\n\nThe submitter's identity (email, name, user id) comes from the authenticated account, not the form.\n\nFetch `GET /user/factory/materials` and `GET /user/factory/finishes`, then send the returned exact `material` and `finish` names. The server rejects missing, non-string, unknown, deleted, and internal-only choices with these stable field-specific `error_code` values: - `factory_material_input_missing` - `factory_material_input_invalid_type` - `factory_material_not_found` - `factory_material_not_customer_visible` - `factory_finish_input_missing` - `factory_finish_input_invalid_type` - `factory_finish_not_found` - `factory_finish_not_customer_visible` - `quantity`: a positive integer.\n\nExample `body` part: ```json { \"fields\": { \"material\": \"6061 Aluminum\", \"finish\": \"Anodized\", \"quantity\": 10 }, \"shipping_address_revision_id\": \"00000000-0000-4000-8000-000000000001\", \"is_expedited\": false } ```\n\nExample request (curl): ``` curl -X POST https://api.zoo.dev/user/factory/jobs \\   -H \"Authorization: Bearer $ZOO_API_TOKEN\" \\   -F 'body={\"fields\":{\"material\":\"6061 Aluminum\",\"finish\":\"Anodized\",\"quantity\":10},\"shipping_address_revision_id\":\"00000000-0000-4000-8000-000000000001\",\"is_expedited\":false};type=application/json' \\   -F 'file=@bracket.step' ```\n\nReturns `201` with the created job (`FactoryJobResponse`).",
+        "summary": "Submit one or more parts for manufacturing. Requires a signed-in Zoo account.",
+        "description": "The request is `multipart/form-data`: - one JSON part named `body` (`FactoryIntakeForm`) whose `fields` object holds   intake data (material, finish, quantity, notes, …). Material and finish   are required customer-visible catalog names; all other fields are stored   verbatim so they can be added or renamed without an API change.   The same JSON part requires `shipping_address_revision_id` and `is_expedited`.   First create a delivery address through `/user/addresses` or `/org/addresses`   for the job's owner, then submit its `revision_id`, not its stable card `id`.   All delivery fields except company and street2 are required for Factory.   `is_expedited` is required and accepts booleans or the exact strings \"true\"/\"false\".   The job pins that revision without changing billing or following later address-book edits. - uploaded file parts, unless selecting models from a saved Project.\n\nFor an itemized job, put an ordered array named `parts` beside `fields` in the JSON. Each part specifies `path`, `quantity`, `material`, `finish`, optional `notes` and `supporting_files`. Link each supporting PDF by path. Upload STEP or STP files, or supply a `project_id` and select KCL files from one saved Project version. In the latter case each model and PDF also specifies its `project_version_id`. Keep only shared `needed_by` and `notes` in `fields`.\n\nThe submitter's identity (email, name, user id) comes from the authenticated account, not the form.\n\nFetch `GET /user/factory/materials` and `GET /user/factory/finishes`, then send the returned exact `material` and `finish` names. The server rejects missing, non-string, unknown, deleted, and internal-only choices with these stable field-specific `error_code` values: - `factory_material_input_missing` - `factory_material_input_invalid_type` - `factory_material_not_found` - `factory_material_not_customer_visible` - `factory_finish_input_missing` - `factory_finish_input_invalid_type` - `factory_finish_not_found` - `factory_finish_not_customer_visible` - `quantity`: a positive integer.\n\nExample `body` part: ```json { \"fields\": { \"material\": \"6061 Aluminum\", \"finish\": \"Anodized\", \"quantity\": 10 }, \"shipping_address_revision_id\": \"00000000-0000-4000-8000-000000000001\", \"is_expedited\": false } ```\n\nExample request (curl): ``` curl -X POST https://api.zoo.dev/user/factory/jobs \\   -H \"Authorization: Bearer $ZOO_API_TOKEN\" \\   -F 'body={\"fields\":{\"material\":\"6061 Aluminum\",\"finish\":\"Anodized\",\"quantity\":10},\"shipping_address_revision_id\":\"00000000-0000-4000-8000-000000000001\",\"is_expedited\":false};type=application/json' \\   -F 'file=@bracket.step' ```\n\nReturns `201` with the created job (`FactoryJobResponse`).",
         "operationId": "create_user_factory_job",
         "requestBody": {
           "content": {
@@ -33635,6 +34495,17 @@
         "summary": "Get the subscription for a user.",
         "description": "This endpoint requires authentication by any Zoo user. It gets the subscription for the user.",
         "operationId": "get_user_subscription",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "checkout",
+            "description": "Resume verification for this invoice, or use \"latest\" after a lost response.",
+            "schema": {
+              "nullable": true,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "successful operation",
@@ -35601,6 +36472,14 @@
             "schema": {
               "$ref": "#/components/schemas/Uuid"
             }
+          },
+          {
+            "in": "query",
+            "name": "include_scene",
+            "description": "Include references to the saved entrypoint's GLB and KCL graph when available. This never starts a build or reserves a modeling engine.",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -35694,7 +36573,7 @@
           "projects"
         ],
         "summary": "Replace one of the authenticated user's projects.",
-        "description": "Content saves use the project's content `revision` as `expected_revision` and preserve its current library assignment and publication state. Omitting `library_id`, setting it to null, or supplying another library ID here does not move the project. Use `PUT /user/projects/{id}/library` with `metadata_revision` for library changes.",
+        "description": "An unchanged save returns the current version.\n\nContent saves use the project's content `revision` as `expected_revision` and preserve its current library assignment and publication state. Omitting `library_id`, setting it to null, or supplying another library ID here does not move the project. Use `PUT /user/projects/{id}/library` with `metadata_revision` for library changes.",
         "operationId": "update_project",
         "parameters": [
           {
@@ -37924,6 +38803,14 @@
             "schema": {
               "$ref": "#/components/schemas/Uuid"
             }
+          },
+          {
+            "in": "query",
+            "name": "include_scene",
+            "description": "Include references to the saved entrypoint's GLB and KCL graph when available. This never starts a build or reserves a modeling engine.",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -38033,6 +38920,836 @@
             "in": "path",
             "name": "version_id",
             "description": "Requested version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "successful operation, no content",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
+    "/user/projects/{id}/versions/{version_id}/artifacts": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List artifacts belonging to one saved project version. Results are ordered newest first.",
+        "operationId": "list_project_artifacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Requested version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "Maximum number of items returned by a single call",
+            "schema": {
+              "nullable": true,
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_token",
+            "description": "Token returned by previous call to retrieve the subsequent page",
+            "schema": {
+              "nullable": true,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectArtifactResultsPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false,
+        "x-dropshot-pagination": {
+          "required": []
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Upload one or more immutable artifacts for a saved project version.",
+        "description": "Send a JSON `body` part containing `artifacts` with name, kind, and content_type, plus one file part per name. All files are published atomically. An upload contains at most 32 outputs and 64 MiB of file contents. Metadata is an object of at most 16 KiB per artifact. The server records the authenticated uploader and assigns user_upload provenance.",
+        "operationId": "create_project_artifacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Requested version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Send an artifact manifest as a JSON body part and exactly one file per declared name. At most 32 files and 64 MiB per request. The server assigns provenance and publishes the artifacts atomically.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "$ref": "#/components/schemas/CreateArtifactsRequest"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": {
+                  "type": "string",
+                  "format": "binary"
+                },
+                "minProperties": 2
+              },
+              "encoding": {
+                "body": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Array_of_ProjectArtifact",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectArtifact"
+                  }
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_project_artifacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Requested version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "successful operation, no content",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
+    "/user/projects/{id}/versions/{version_id}/artifacts/{artifact_id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get metadata for one artifact belonging to a saved project version.",
+        "operationId": "get_project_artifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Source version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "description": "Immutable artifact identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectArtifact"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_project_artifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Source version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "description": "Immutable artifact identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "successful operation, no content",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
+    "/user/projects/{id}/versions/{version_id}/artifacts/{artifact_id}/contents": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Download the exact contents of an artifact belonging to a saved project version.",
+        "operationId": "download_project_artifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Source version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "description": "Immutable artifact identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The immutable artifact contents.",
+            "headers": {
+              "Content-Disposition": {
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-SHA256": {
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_project_artifact_contents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "description": "Project identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "description": "Source version identifier.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "description": "Immutable artifact identifier.",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Uuid"
@@ -42201,6 +43918,283 @@
           "version"
         ]
       },
+      "AnchorCreate": {
+        "description": "The response from `AnchorCreate`.",
+        "type": "object"
+      },
+      "AnchorCreateParams": {
+        "description": "Parameters for deriving and adjusting an anchor frame from part geometry.",
+        "type": "object",
+        "properties": {
+          "location": {
+            "description": "Where to place the anchor",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnchorLocation"
+              }
+            ]
+          },
+          "orientation": {
+            "description": "How to orient the anchor",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnchorOrientation"
+              }
+            ]
+          },
+          "transforms": {
+            "description": "These will get applied in order.",
+            "default": [],
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnchorTransform"
+            }
+          }
+        },
+        "required": [
+          "location",
+          "orientation"
+        ]
+      },
+      "AnchorLocation": {
+        "description": "The location of an anchor specified using a face or edge.",
+        "oneOf": [
+          {
+            "description": "A specific location on a specific face.",
+            "type": "object",
+            "properties": {
+              "face": {
+                "type": "object",
+                "properties": {
+                  "face_id": {
+                    "description": "A specific face.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "location": {
+                    "description": "A specific location on the face.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SurfaceLocation"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "face_id",
+                  "location"
+                ]
+              }
+            },
+            "required": [
+              "face"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "A specific location on a specific edge. Useful for getting at a vertex.",
+            "type": "object",
+            "properties": {
+              "edge": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "description": "A specific location on the edge.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/CurveLocation"
+                      }
+                    ]
+                  },
+                  "which_edge": {
+                    "description": "A specific edge.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/WhichEdge"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "location",
+                  "which_edge"
+                ]
+              }
+            },
+            "required": [
+              "edge"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "AnchorOrientation": {
+        "description": "The direction used to orient an anchor on part geometry.",
+        "oneOf": [
+          {
+            "description": "Use the face normal at the point on the face closest to the anchor location.",
+            "type": "object",
+            "properties": {
+              "face_normal": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "description": "The face that supplies the normal.",
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "entity_id"
+                ]
+              }
+            },
+            "required": [
+              "face_normal"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Use the edge direction at the point on the edge closest to the anchor location.",
+            "type": "object",
+            "properties": {
+              "edge_direction": {
+                "type": "object",
+                "properties": {
+                  "which_edge": {
+                    "description": "The edge that supplies the direction.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/WhichEdge"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "which_edge"
+                ]
+              }
+            },
+            "required": [
+              "edge_direction"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "AnchorTransform": {
+        "description": "An operation applied to an anchor frame in its local coordinates.",
+        "oneOf": [
+          {
+            "description": "Reverse the direction of the anchor's local Z axis.",
+            "type": "object",
+            "properties": {
+              "flip_z": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "flip_z"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Rotate about the anchor's local X axis.",
+            "type": "object",
+            "properties": {
+              "rotate_about_x": {
+                "type": "object",
+                "properties": {
+                  "degrees": {
+                    "description": "The rotation angle in degrees.",
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "degrees"
+                ]
+              }
+            },
+            "required": [
+              "rotate_about_x"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Rotate about the anchor's local Y axis.",
+            "type": "object",
+            "properties": {
+              "rotate_about_y": {
+                "type": "object",
+                "properties": {
+                  "degrees": {
+                    "description": "The rotation angle in degrees.",
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "degrees"
+                ]
+              }
+            },
+            "required": [
+              "rotate_about_y"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Rotate about the anchor's local Z axis.",
+            "type": "object",
+            "properties": {
+              "rotate_about_z": {
+                "type": "object",
+                "properties": {
+                  "degrees": {
+                    "description": "The rotation angle in degrees.",
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "degrees"
+                ]
+              }
+            },
+            "required": [
+              "rotate_about_z"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Translate the anchor in its local coordinate system.",
+            "type": "object",
+            "properties": {
+              "translate": {
+                "type": "object",
+                "properties": {
+                  "vector": {
+                    "description": "The displacement along the anchor's local axes.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Point3d"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "vector"
+                ]
+              }
+            },
+            "required": [
+              "translate"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "Angle": {
         "description": "An angle, with a specific unit.",
         "type": "object",
@@ -42732,6 +44726,25 @@
           "tolerance"
         ]
       },
+      "AnnotationMbdDimensionCutType": {
+        "description": "What kind of cut to measure",
+        "oneOf": [
+          {
+            "description": "Flat cut",
+            "type": "string",
+            "enum": [
+              "flat"
+            ]
+          },
+          {
+            "description": "Fillet cut",
+            "type": "string",
+            "enum": [
+              "fillet"
+            ]
+          }
+        ]
+      },
       "AnnotationMbdLeaderPosition": {
         "description": "Parameters for defining a specific MBD Leader Position within an Entity",
         "oneOf": [
@@ -42784,6 +44797,32 @@
             },
             "required": [
               "step_from"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Measures the dimension from the given \"from\" face position and the deepest cut (cut depth)",
+            "type": "object",
+            "properties": {
+              "cut_depth_from": {
+                "type": "object",
+                "properties": {
+                  "cut_type": {
+                    "description": "The geometry of the cut face, which determines how the depth is measured.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/AnnotationMbdDimensionCutType"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "cut_type"
+                ]
+              }
+            },
+            "required": [
+              "cut_depth_from"
             ],
             "additionalProperties": false
           },
@@ -43004,6 +45043,7 @@
             "$ref": "#/components/schemas/Uuid"
           },
           "tag": {
+            "description": "In ZDS, `zds_popup` identifies a dialog and `zds_hotspot` a tip next to a control. Other tags and untagged announcements are for banners.",
             "type": "string"
           },
           "title": {
@@ -43013,6 +45053,14 @@
             "title": "DateTime",
             "type": "string",
             "format": "date-time"
+          },
+          "video": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnnouncementVideo"
+              }
+            ]
           }
         },
         "required": [
@@ -43043,6 +45091,24 @@
         "required": [
           "items"
         ]
+      },
+      "AnnouncementVideo": {
+        "description": "A video, a standalone image, or a video with a cover image.",
+        "type": "object",
+        "properties": {
+          "cover_url": {
+            "nullable": true,
+            "description": "HTTPS image URL. Shown on its own without a video, or as the cover before playback.",
+            "type": "string",
+            "format": "uri"
+          },
+          "url": {
+            "nullable": true,
+            "description": "Direct HTTPS URL of the video.",
+            "type": "string",
+            "format": "uri"
+          }
+        }
       },
       "ApiCallStatus": {
         "description": "The status of an async API call.",
@@ -43575,6 +45641,168 @@
           "token",
           "updated_at",
           "user_id"
+        ]
+      },
+      "ArtifactUploadSpec": {
+        "description": "Metadata for one uploaded output. Names identify matching multipart filenames.",
+        "type": "object",
+        "properties": {
+          "content_type": {
+            "description": "MIME type of the submitted bytes.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Extensible output family, such as snapshot, gltf, kcl_artifact_graph, or test_report.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "metadata": {
+            "description": "Output-specific metadata, such as a camera view or schema version.",
+            "default": {}
+          },
+          "name": {
+            "description": "Logical output name, unique within this upload.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "content_type",
+          "kind",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "AssemblyComponentPlacement": {
+        "description": "The placement of a part instance in the assembly's coordinate system. Apply the rotation to a point in the part instance's coordinate system, **then** add the translation. The result is the point in the assembly's coordinate system.\n\nUsed for starting poses and poses returned by the solver.",
+        "type": "object",
+        "properties": {
+          "rotation": {
+            "description": "Unit quaternion with scalar coefficient `w` and vector coefficients `x`, `y`, and `z`. All four coefficients are `f64`.",
+            "type": "object",
+            "properties": {
+              "w": {
+                "type": "number",
+                "format": "double"
+              },
+              "x": {
+                "type": "number",
+                "format": "double"
+              },
+              "y": {
+                "type": "number",
+                "format": "double"
+              },
+              "z": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "required": [
+              "w",
+              "x",
+              "y",
+              "z"
+            ]
+          },
+          "translation": {
+            "description": "The part instance's origin in the assembly's coordinate system. Each coordinate is in millimeters on the wire.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Point3d"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rotation",
+          "translation"
+        ]
+      },
+      "AssemblyDefinitionCreate": {
+        "description": "The response from the 'AssemblyDefinitionCreate'.",
+        "type": "object"
+      },
+      "AssemblyPose": {
+        "description": "The placements of part instances within an assembly definition.",
+        "type": "object",
+        "properties": {
+          "placements": {
+            "description": "The placement of each specified part instance, keyed by its ID.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AssemblyComponentPlacement"
+            }
+          },
+          "pose_id": {
+            "description": "The client-assigned ID of the pose within the assembly definition.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "placements",
+          "pose_id"
+        ]
+      },
+      "AssemblySolve": {
+        "description": "The response from `AssemblySolve`.",
+        "type": "object",
+        "properties": {
+          "pose": {
+            "description": "The resulting pose, stored under the request's `pose_id_result` in the assembly definition.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AssemblyPose"
+              }
+            ]
+          },
+          "pose_id_initial": {
+            "description": "The ID of the starting pose supplied as `pose_id_initial` in the request.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "The outcome selected by the engine.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AssemblySolveStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pose",
+          "pose_id_initial",
+          "status"
+        ]
+      },
+      "AssemblySolveStatus": {
+        "description": "The outcome reported by the engine after attempting to solve an assembly.",
+        "oneOf": [
+          {
+            "description": "Every constraint error is within the allowed tolerance.",
+            "type": "string",
+            "enum": [
+              "satisfied"
+            ]
+          },
+          {
+            "description": "The engine identified a set of constraints that cannot all be satisfied by any placement of the assembly's instances.",
+            "type": "string",
+            "enum": [
+              "overconstrained"
+            ]
+          },
+          {
+            "description": "The solver stopped after reaching its configured limit on attempts to adjust placements. At least one constraint remains unmet at the returned pose. A satisfying pose may still exist.",
+            "type": "string",
+            "enum": [
+              "attempt_limit"
+            ]
+          }
         ]
       },
       "AsyncApiCallOutput": {
@@ -44408,7 +46636,7 @@
                 ]
               },
               "outputs": {
-                "description": "The output of the model in the given file format the user requested, base64 encoded. The key of the map is the path of the output file.",
+                "description": "In JSON, each output file in the requested format is encoded using URL-safe Base64 without padding. The key of the map is the path of the output file.",
                 "type": "object",
                 "additionalProperties": {
                   "title": "String",
@@ -44811,6 +47039,95 @@
           }
         }
       },
+      "AutoRepurchase": {
+        "description": "Consent, limits and progress for the current standard billing period.",
+        "type": "object",
+        "properties": {
+          "approved_quote_id": {
+            "description": "Original paid quote establishing the authorized terms.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "authorization_id": {
+            "description": "ID used when disabling this authorization.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "bundle_id": {
+            "description": "The exact offer authorized.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "credit_cents": {
+            "description": "General credits in each purchase, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "maximum_total_cents": {
+            "description": "Maximum charge including tax, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "pause_reason": {
+            "nullable": true,
+            "description": "A paused authorization will never retry. Revoke it and opt in again to resume.",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "description": "The only card that can be charged automatically.",
+            "type": "string"
+          },
+          "period_ends_at": {
+            "title": "DateTime",
+            "description": "When the current billing period ends.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "period_limit_cents": {
+            "description": "Limit across all automatic authorizations for this period, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "period_spent_cents": {
+            "description": "Confirmed and pending automatic payments for this period, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "requested_at": {
+            "nullable": true,
+            "title": "DateTime",
+            "description": "A pending depletion check, if any.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "terms_version": {
+            "description": "Version of the terms the customer accepted.",
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "approved_quote_id",
+          "authorization_id",
+          "bundle_id",
+          "credit_cents",
+          "maximum_total_cents",
+          "payment_method_id",
+          "period_ends_at",
+          "period_limit_cents",
+          "period_spent_cents",
+          "terms_version"
+        ]
+      },
       "Axis": {
         "description": "Co-ordinate axis specifier.\n\nSee [cglearn.eu] for background reading.\n\n[cglearn.eu]: https://cglearn.eu/pub/computer-graphics/introduction-to-geometry#material-coordinate-systems-1",
         "oneOf": [
@@ -45175,6 +47492,338 @@
           "center",
           "dimensions"
         ]
+      },
+      "BundleApproval": {
+        "description": "Customer approval of a single checkout, including resuming authentication.",
+        "type": "object",
+        "properties": {
+          "accept_prepaid_billing": {
+            "description": "Accept switching off personal pay-as-you-go after payment. This never enables automatic charges.",
+            "type": "boolean"
+          },
+          "authorized_amount_cents": {
+            "description": "Exact tax-inclusive amount displayed at checkout, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "expected_payment_method_id": {
+            "description": "Exact saved card displayed at checkout.",
+            "type": "string"
+          },
+          "quote_id": {
+            "description": "Original quote ID. Repeating a request for this ID cannot buy twice.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accept_prepaid_billing",
+          "authorized_amount_cents",
+          "expected_payment_method_id",
+          "quote_id"
+        ],
+        "additionalProperties": false
+      },
+      "BundleCheckout": {
+        "description": "The response to an authenticated payment submission.",
+        "type": "object",
+        "properties": {
+          "client_secret": {
+            "nullable": true,
+            "description": "Only present for the account owner's active bank challenge.",
+            "type": "string"
+          },
+          "purchase": {
+            "description": "Current attempt or existing paid receipt.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BundlePurchase"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purchase"
+        ]
+      },
+      "BundleOffer": {
+        "description": "A currently available personal bundle. All amounts are USD cents.",
+        "type": "object",
+        "properties": {
+          "allow_repurchase": {
+            "description": "Whether the customer may separately authorize repurchase.",
+            "type": "boolean"
+          },
+          "bundle_id": {
+            "description": "Select this offer to calculate tax and get a quote.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "credit_cents": {
+            "description": "General Zoo credits added on successful collection.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "price_cents": {
+            "description": "Price before tax.",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "allow_repurchase",
+          "bundle_id",
+          "credit_cents",
+          "price_cents"
+        ]
+      },
+      "BundleOverview": {
+        "description": "The customer's current bundle billing state.",
+        "type": "object",
+        "properties": {
+          "auto_repurchase": {
+            "nullable": true,
+            "description": "The customer's active or paused consent. Absent by default.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AutoRepurchase"
+              }
+            ]
+          },
+          "offers": {
+            "description": "Offers currently available to this customer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleOffer"
+            }
+          },
+          "prepaid": {
+            "description": "A successful bundle purchase disables pay-as-you-go usage for this account.",
+            "type": "boolean"
+          },
+          "purchases": {
+            "description": "The most recent 20 purchases, including attempts needing customer action.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundlePurchase"
+            }
+          },
+          "repurchase_terms_version": {
+            "description": "Version of the repurchase terms to display and explicitly accept.",
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "offers",
+          "prepaid",
+          "purchases",
+          "repurchase_terms_version"
+        ]
+      },
+      "BundlePurchase": {
+        "description": "A purchase or attempt for this account, with no authentication secrets.",
+        "type": "object",
+        "properties": {
+          "automatic": {
+            "description": "Whether this attempt was initiated by a repurchase authorization.",
+            "type": "boolean"
+          },
+          "bundle_id": {
+            "description": "Catalog offer purchased.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "created_at": {
+            "title": "DateTime",
+            "description": "When the payment was requested.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "credit_cents": {
+            "description": "Credit value in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "expires_at": {
+            "title": "DateTime",
+            "description": "Deadline to resolve any required customer action.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "failure": {
+            "nullable": true,
+            "description": "Reason for a cancellation or payment review. A reversal_needs_review result requires support.",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "description": "The card selected for this attempt.",
+            "type": "string"
+          },
+          "quote_id": {
+            "description": "Stable ID of the quote, payment and Zoo invoice.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "receipt_url": {
+            "nullable": true,
+            "description": "Stripe receipt for a confirmed payment, if available.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Current payment and fulfillment state.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BundlePurchaseStatus"
+              }
+            ]
+          },
+          "tax_cents": {
+            "description": "Tax in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_cents": {
+            "description": "Card amount, including tax, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "automatic",
+          "bundle_id",
+          "created_at",
+          "credit_cents",
+          "expires_at",
+          "payment_method_id",
+          "quote_id",
+          "status",
+          "tax_cents",
+          "total_cents"
+        ]
+      },
+      "BundlePurchaseStatus": {
+        "description": "The current outcome of one bundle purchase.",
+        "oneOf": [
+          {
+            "description": "The payment is pending or under review. Check failure before retrying.",
+            "type": "string",
+            "enum": [
+              "processing"
+            ]
+          },
+          {
+            "description": "Resubmit the same approval on session. Complete any returned card challenge, then resubmit.",
+            "type": "string",
+            "enum": [
+              "requires_action"
+            ]
+          },
+          {
+            "description": "Credits were granted. Check failure for a subsequent reversal under review.",
+            "type": "string",
+            "enum": [
+              "paid"
+            ]
+          },
+          {
+            "description": "No credits were granted. A new purchase requires a new quote.",
+            "type": "string",
+            "enum": [
+              "canceled"
+            ]
+          }
+        ]
+      },
+      "BundleQuote": {
+        "description": "Review these terms before authorizing a purchase. A quote does not charge a card.",
+        "type": "object",
+        "properties": {
+          "card_brand": {
+            "description": "Brand shown for the selected card.",
+            "type": "string"
+          },
+          "card_last4": {
+            "description": "Last four digits shown for the selected card.",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "DateTime",
+            "description": "Deadline to approve the quoted price.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "offer": {
+            "description": "The selected offer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BundleOffer"
+              }
+            ]
+          },
+          "payment_method_id": {
+            "description": "Default payment method that will be charged.",
+            "type": "string"
+          },
+          "quote_id": {
+            "description": "One immutable purchase identity. Reuse this ID on retries.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "tax_cents": {
+            "description": "Tax in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_cents": {
+            "description": "Exact amount to collect from the card in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "card_brand",
+          "card_last4",
+          "expires_at",
+          "offer",
+          "payment_method_id",
+          "quote_id",
+          "tax_cents",
+          "total_cents"
+        ]
+      },
+      "BundleQuoteRequest": {
+        "description": "Request a tax-inclusive price for one offer.",
+        "type": "object",
+        "properties": {
+          "bundle_id": {
+            "description": "The catalog offer selected by the customer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bundle_id"
+        ],
+        "additionalProperties": false
       },
       "CadDesignWorkflow": {
         "description": "Strict design-workflow enum for onboarding/CRM form submissions.",
@@ -46076,10 +48725,10 @@
         }
       },
       "CompressionType": {
-        "description": "Compression requested for a binary command response. Small or incompressible responses may remain uncompressed.",
+        "description": "Compression requested by a command. Small or incompressible payloads may remain uncompressed.",
         "oneOf": [
           {
-            "description": "Zstandard framing, detected by magic bytes `28 b5 2f fd`, around the complete MessagePack response.",
+            "description": "Zstandard framing, detected by magic bytes `28 b5 2f fd`.",
             "type": "string",
             "enum": [
               "zstd"
@@ -46335,6 +48984,25 @@
         "required": [
           "contact",
           "postal"
+        ],
+        "additionalProperties": false
+      },
+      "CreateArtifactsRequest": {
+        "description": "Publish one or more outputs atomically. Provenance is assigned by the server.",
+        "type": "object",
+        "properties": {
+          "artifacts": {
+            "description": "Exact set of multipart file parts expected in this request.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactUploadSpec"
+            },
+            "minItems": 1,
+            "maxItems": 32
+          }
+        },
+        "required": [
+          "artifacts"
         ],
         "additionalProperties": false
       },
@@ -46832,6 +49500,47 @@
         },
         "required": [
           "curve_type"
+        ]
+      },
+      "CurveLocation": {
+        "description": "Defines a unique location on curve geometry.",
+        "oneOf": [
+          {
+            "description": "Location on the parametric representation of the curve.",
+            "type": "object",
+            "properties": {
+              "param": {
+                "type": "object",
+                "properties": {
+                  "t": {
+                    "description": "The parametric value. 0 is the start, 1 is the end, 0.5 is the midpoint.",
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "t"
+                ]
+              }
+            },
+            "required": [
+              "param"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "The center of a circular edge. Works with circles or circular arcs.",
+            "type": "object",
+            "properties": {
+              "circular_center": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "circular_center"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "CurveSetConstraint": {
@@ -48556,6 +51265,13 @@
             ]
           },
           {
+            "description": "The encoded preview exceeds the requested size limit.",
+            "type": "string",
+            "enum": [
+              "preview_too_large"
+            ]
+          },
+          {
             "description": "Client sent a message which is not accepted over this protocol.",
             "type": "string",
             "enum": [
@@ -49802,6 +52518,15 @@
               }
             ]
           },
+          "project_id": {
+            "nullable": true,
+            "description": "The Studio Project for a saved-Project submission.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
           "quote": {
             "nullable": true,
             "description": "The active published quote, excluding all internal costing and worksheet notes.",
@@ -49827,7 +52552,7 @@
         ]
       },
       "FactoryCustomerJobFile": {
-        "description": "Minimized submitted-file metadata, without Project identifiers or storage locations.",
+        "description": "Minimized submitted-file metadata, without storage locations.",
         "type": "object",
         "properties": {
           "download_url": {
@@ -49837,6 +52562,15 @@
           "file_name": {
             "description": "Submitted file's display name.",
             "type": "string"
+          },
+          "project_version_id": {
+            "nullable": true,
+            "description": "Source snapshot for distinguishing files with the same path.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
           }
         },
         "required": [
@@ -49865,6 +52599,21 @@
           },
           "id": {
             "description": "Stable customer-facing job identifier.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "part_count": {
+            "nullable": true,
+            "description": "Set only when the current revision has explicit part specifications.",
+            "type": "integer",
+            "format": "int32"
+          },
+          "project_id": {
+            "nullable": true,
+            "description": "The source Project of a Studio job.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/Uuid"
@@ -49958,6 +52707,15 @@
           },
           "specs": {
             "description": "Customer-visible fields from the version's intake payload."
+          },
+          "submitted_inputs": {
+            "nullable": true,
+            "description": "Model sources and part specifications for uploaded or saved Project parts.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SubmittedInputs"
+              }
+            ]
           }
         },
         "required": [
@@ -50037,6 +52795,14 @@
             "type": "string",
             "format": "date-time"
           },
+          "quote_lines": {
+            "nullable": true,
+            "description": "Outcomes of the exact published worksheet, in submission order. Absent for legacy offers.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactoryCustomerQuoteLine"
+            }
+          },
           "shipping_cents": {
             "description": "Customer shipping charge in USD cents: zero for standard shipping, or the expedited upgrade.",
             "type": "integer",
@@ -50062,6 +52828,72 @@
           "shipping_cents",
           "subtotal_cents",
           "total_before_tax_cents"
+        ]
+      },
+      "FactoryCustomerQuoteLine": {
+        "description": "A published outcome for one requested part. This type contains no private costs or notes.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "price_per_part_cents": {
+                "description": "Rounded for display only; the exact subtotal is the price of the line.",
+                "type": "integer",
+                "format": "int64"
+              },
+              "quantity": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "priced"
+                ]
+              },
+              "subtotal_cents": {
+                "type": "integer",
+                "format": "int64"
+              }
+            },
+            "required": [
+              "path",
+              "price_per_part_cents",
+              "quantity",
+              "status",
+              "subtotal_cents"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_quoted"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "quantity",
+              "reason",
+              "status"
+            ]
+          }
         ]
       },
       "FactoryInvoiceDocument": {
@@ -50106,6 +52938,17 @@
           "description": {
             "description": "Customer-visible line description.",
             "type": "string"
+          },
+          "path": {
+            "nullable": true,
+            "description": "Submitted model path for an itemized manufacturing charge.",
+            "type": "string"
+          },
+          "quantity": {
+            "nullable": true,
+            "description": "Quantity purchased on an itemized manufacturing charge.",
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -50531,20 +53374,6 @@
             ]
           },
           {
-            "description": "Grants access to the internal execution jobs API.",
-            "type": "string",
-            "enum": [
-              "execution_jobs"
-            ]
-          },
-          {
-            "description": "Enables the authenticated hosted MCP proxy.",
-            "type": "string",
-            "enum": [
-              "hosted_mcp"
-            ]
-          },
-          {
             "description": "Ingest documents and images in org datasets using cloud projects.",
             "type": "string",
             "enum": [
@@ -50622,6 +53451,13 @@
             ]
           },
           {
+            "description": "Enables the IFC Model Tree plugin in Zoo Design Studio.",
+            "type": "string",
+            "enum": [
+              "ifc_model_tree"
+            ]
+          },
+          {
             "description": "Enables the Scene browser and model tree UI in Zoo Design Studio.",
             "type": "string",
             "enum": [
@@ -50689,13 +53525,6 @@
             "type": "string",
             "enum": [
               "zookeeper_pydantic_ai"
-            ]
-          },
-          {
-            "description": "Enables sponsored, time-limited KCL project migration.",
-            "type": "string",
-            "enum": [
-              "zookeeper_kcl_migration"
             ]
           },
           {
@@ -53845,6 +56674,188 @@
           "output_unit"
         ]
       },
+      "Mate": {
+        "description": "A constraint between two anchors in an assembly definition.",
+        "type": "object",
+        "properties": {
+          "mate_type": {
+            "description": "How to constrain the two anchors.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MateType"
+              }
+            ]
+          },
+          "targets": {
+            "description": "Which two anchors are being constrained.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MateTarget"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "mate_type",
+          "targets"
+        ]
+      },
+      "MateTarget": {
+        "description": "A reference to an anchor associated with a part instance.",
+        "type": "object",
+        "properties": {
+          "anchor_id": {
+            "description": "The anchor frame ID.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "part_instance_id": {
+            "description": "The associated part instance ID.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "anchor_id",
+          "part_instance_id"
+        ]
+      },
+      "MateType": {
+        "description": "How to constrain bodies in an assembly.",
+        "oneOf": [
+          {
+            "description": "Ball",
+            "type": "object",
+            "properties": {
+              "spherical": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "spherical"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "The two anchors must be this Euclidean distance apart.",
+            "type": "object",
+            "properties": {
+              "distance": {
+                "type": "object",
+                "properties": {
+                  "distance": {
+                    "description": "The desired distance.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/LengthUnit"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "distance"
+                ]
+              }
+            },
+            "required": [
+              "distance"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Hinge",
+            "type": "object",
+            "properties": {
+              "revolute": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "revolute"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Constrain the bodies to a single axis, while allowing them to rotate about and slide along that axis.",
+            "type": "object",
+            "properties": {
+              "cylindrical": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "cylindrical"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Fixed, fastened",
+            "type": "object",
+            "properties": {
+              "weld": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "weld"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Slider",
+            "type": "object",
+            "properties": {
+              "prismatic": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "prismatic"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Hooke",
+            "type": "object",
+            "properties": {
+              "universal": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "universal"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "The normals of these planes must be parallel. The planes can still slide in X and Y directions, or rotate around their normal. 3 degrees of freedom.",
+            "type": "object",
+            "properties": {
+              "planar": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "planar"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "One chosen point on the second body stays in a plane attached to the first. That point can slide within the plane, and the body can rotate freely around that point. 5 degrees of freedom.",
+            "type": "object",
+            "properties": {
+              "point_on_plane": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "point_on_plane"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "MbdSymbol": {
         "description": "MBD symbol type",
         "type": "string",
@@ -54351,6 +57362,15 @@
                   "$ref": "#/components/schemas/MlCopilotFile"
                 }
               },
+              "cloud_project": {
+                "nullable": true,
+                "description": "Opt in to a worker save against this cloud revision. Requires empty current_files.",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MlCopilotCloudProject"
+                  }
+                ]
+              },
               "content": {
                 "description": "The content of the user's message.",
                 "type": "string"
@@ -54725,6 +57745,42 @@
           }
         ]
       },
+      "MlCopilotCloudProject": {
+        "description": "A saved cloud revision selected by the editor for this user turn.",
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "description": "Projects API content revision acknowledged by the editor.",
+            "type": "string"
+          },
+          "project_id": {
+            "description": "Namespaced cloud project identifier (`cloud:<UUID>`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "project_id"
+        ]
+      },
+      "MlCopilotCloudSaveReceipt": {
+        "description": "Metadata acknowledged by the Projects API after a conditional save.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Cloud project UUID.",
+            "type": "string"
+          },
+          "revision": {
+            "description": "Newly saved Projects API content revision.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ]
+      },
       "MlCopilotFile": {
         "description": "A file that can be transferred between the client and server.",
         "type": "object",
@@ -54988,6 +58044,11 @@
               "conversation_id": {
                 "type": "object",
                 "properties": {
+                  "cloud_project_save": {
+                    "nullable": true,
+                    "description": "Present when this worker supports saving an explicitly selected cloud revision.",
+                    "type": "boolean"
+                  },
                   "conversation_id": {
                     "description": "The unique identifier for the conversation.",
                     "type": "string"
@@ -56283,6 +59344,45 @@
             },
             "required": [
               "status_code",
+              "type"
+            ]
+          },
+          {
+            "description": "One completed, revision-conditional cloud project save.",
+            "type": "object",
+            "properties": {
+              "call_id": {
+                "description": "Stable identity for deduplicating this save notification.",
+                "type": "string"
+              },
+              "ok": {
+                "description": "Whether the save succeeded.",
+                "type": "boolean"
+              },
+              "output": {
+                "description": "Project and revision acknowledged by the storage service.",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MlCopilotCloudSaveReceipt"
+                  }
+                ]
+              },
+              "project_id": {
+                "description": "Namespaced identifier of the saved cloud project.",
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "cloud_project_saved"
+                ]
+              }
+            },
+            "required": [
+              "call_id",
+              "ok",
+              "output",
+              "project_id",
               "type"
             ]
           },
@@ -57727,7 +60827,7 @@
             "properties": {
               "compression": {
                 "nullable": true,
-                "description": "Optional compression for the binary response. Defaults to uncompressed.",
+                "description": "Optional compression of the complete binary MessagePack response. Defaults to uncompressed.",
                 "allOf": [
                   {
                     "$ref": "#/components/schemas/CompressionType"
@@ -62209,6 +65309,137 @@
               "kcl_version",
               "type"
             ]
+          },
+          {
+            "description": "Create an anchor. Its ID is the ID of this command.",
+            "type": "object",
+            "properties": {
+              "params": {
+                "description": "How to create the anchor.",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnchorCreateParams"
+                  }
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "anchor_create"
+                ]
+              }
+            },
+            "required": [
+              "params",
+              "type"
+            ]
+          },
+          {
+            "description": "Solve an assembly definition from a stored starting pose. Store the resulting pose under the client-assigned ID and return the pose with the solve status.",
+            "type": "object",
+            "properties": {
+              "assembly_definition_id": {
+                "description": "The assembly definition to solve.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "pose_id_initial": {
+                "description": "The starting pose in that definition.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "pose_id_result": {
+                "description": "The client-assigned ID for the resulting pose in that definition.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "assembly_solve"
+                ]
+              }
+            },
+            "required": [
+              "assembly_definition_id",
+              "pose_id_initial",
+              "pose_id_result",
+              "type"
+            ]
+          },
+          {
+            "description": "Define a part. Its ID is the ID of this command.",
+            "type": "object",
+            "properties": {
+              "body_id": {
+                "description": "Geometric body that will be used for the part. Currently this removes the body from the 3D scene and moves it into the part definition.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "part_definition_create"
+                ]
+              }
+            },
+            "required": [
+              "body_id",
+              "type"
+            ]
+          },
+          {
+            "description": "Create an assembly definition with its children, constraints, and starting poses. The definition's ID is the ID of this command.",
+            "type": "object",
+            "properties": {
+              "anchors": {
+                "description": "Anchors associated with part instances in this definition.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MateTarget"
+                }
+              },
+              "grounded_instance_id": {
+                "description": "ID of the part instance to hold fixed during solving.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "mates": {
+                "description": "Constraints between pairs of anchors in this definition.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Mate"
+                }
+              },
+              "part_instances": {
+                "description": "Part instances to create as immediate children of the definition.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PartInstanceCreateParams"
+                }
+              },
+              "poses": {
+                "description": "Starting poses for this definition. At least one pose is required.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AssemblyPose"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "assembly_definition_create"
+                ]
+              }
+            },
+            "required": [
+              "anchors",
+              "grounded_instance_id",
+              "mates",
+              "part_instances",
+              "poses",
+              "type"
+            ]
           }
         ]
       },
@@ -65970,6 +69201,78 @@
               "data",
               "type"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/AnchorCreate"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "anchor_create"
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/AssemblySolve"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "assembly_solve"
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PartDefinitionCreate"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "part_definition_create"
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/AssemblyDefinitionCreate"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "assembly_definition_create"
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "type"
+            ]
           }
         ]
       },
@@ -67977,6 +71280,30 @@
           }
         ]
       },
+      "PartDefinitionCreate": {
+        "description": "The response from the 'PartDefinitionCreate'.",
+        "type": "object"
+      },
+      "PartInstanceCreateParams": {
+        "description": "A part instance to create as an immediate child of an assembly definition.",
+        "type": "object",
+        "properties": {
+          "part_definition_id": {
+            "description": "The part definition to use for the new part instance.",
+            "type": "string",
+            "format": "uuid"
+          },
+          "part_instance_id": {
+            "description": "The client-assigned ID of the new part instance.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "part_definition_id",
+          "part_instance_id"
+        ]
+      },
       "PathCommand": {
         "description": "The path component command type (within a Path)",
         "type": "string",
@@ -69069,6 +72396,118 @@
           }
         ]
       },
+      "ProjectArtifact": {
+        "description": "One immutable, version-owned output. Storage coordinates stay internal.",
+        "type": "object",
+        "properties": {
+          "byte_size": {
+            "description": "Size of the stored contents in bytes.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "content_type": {
+            "description": "MIME type of the stored bytes.",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "DateTime",
+            "description": "Time the artifact was published.",
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "nullable": true,
+            "description": "Authenticated uploader, when known.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "id": {
+            "description": "Server-assigned immutable identifier.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "kind": {
+            "description": "Extensible output kind, such as snapshot, gltf, or test_report.",
+            "type": "string"
+          },
+          "metadata": {
+            "description": "Metadata object supplied by the uploader or generator."
+          },
+          "name": {
+            "description": "Logical output filename.",
+            "type": "string"
+          },
+          "producer": {
+            "description": "Server-assigned provenance: user_upload, kcl_execution, or legacy_preview.",
+            "type": "string"
+          },
+          "producer_version": {
+            "nullable": true,
+            "description": "Generator implementation version, when known.",
+            "type": "string"
+          },
+          "project_id": {
+            "description": "Project that owns these outputs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "sha256": {
+            "description": "Lowercase hexadecimal SHA-256 checksum of the contents.",
+            "type": "string"
+          },
+          "version_id": {
+            "description": "Exact saved source version used for these outputs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          }
+        },
+        "required": [
+          "byte_size",
+          "content_type",
+          "created_at",
+          "id",
+          "kind",
+          "metadata",
+          "name",
+          "producer",
+          "project_id",
+          "sha256",
+          "version_id"
+        ]
+      },
+      "ProjectArtifactResultsPage": {
+        "description": "A single page of results",
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "list of items on this page of results",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectArtifact"
+            }
+          },
+          "next_page": {
+            "nullable": true,
+            "description": "token used to fetch the next page of results (if any)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "ProjectCategoryResponse": {
         "description": "Active category metadata available for project submission flows.",
         "type": "object",
@@ -69534,6 +72973,15 @@
             "description": "Current content version's revision. Use as expected_revision for content saves. Library moves do not change this value.",
             "type": "string"
           },
+          "scene": {
+            "nullable": true,
+            "description": "Saved scene, present only when requested and a compatible pair is available.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectScene"
+              }
+            ]
+          },
           "title": {
             "description": "User-facing project title.",
             "type": "string"
@@ -69561,6 +73009,58 @@
           "revision",
           "title",
           "updated_at"
+        ]
+      },
+      "ProjectScene": {
+        "description": "Immutable artifacts for displaying the saved entrypoint without a live modeling session.",
+        "type": "object",
+        "properties": {
+          "artifact_graph_id": {
+            "description": "KCL artifact graph for the geometry in this model.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "filenames": {
+            "description": "Project-relative module paths keyed by the graph's module IDs.",
+            "type": "object",
+            "additionalProperties": true
+          },
+          "glb_artifact_id": {
+            "description": "Binary glTF model with geometry UUIDs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "graph_schema_version": {
+            "description": "Format version of the serialized KCL artifact graph.",
+            "type": "integer",
+            "format": "int32"
+          },
+          "kcl_lib_version": {
+            "description": "KCL library version that generated both artifacts.",
+            "type": "string"
+          },
+          "version_id": {
+            "description": "Source version to use when downloading both artifacts.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          }
+        },
+        "required": [
+          "artifact_graph_id",
+          "filenames",
+          "glb_artifact_id",
+          "graph_schema_version",
+          "kcl_lib_version",
+          "version_id"
         ]
       },
       "ProjectSemanticSearchMatch": {
@@ -69907,6 +73407,15 @@
           "project_toml_path": {
             "description": "Relative path to this version's project manifest.",
             "type": "string"
+          },
+          "scene": {
+            "nullable": true,
+            "description": "Saved scene, present only when requested and a compatible pair is available.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectScene"
+              }
+            ]
           },
           "title": {
             "description": "Title saved with this version.",
@@ -71046,6 +74555,61 @@
         "required": [
           "expected_revision"
         ]
+      },
+      "RepurchaseApproval": {
+        "description": "Explicit permission to buy the same bundle once per future depletion by metered usage. The saved card and maximum charge are taken from a completed manual purchase.",
+        "type": "object",
+        "properties": {
+          "accept_automatic_charges": {
+            "description": "Explicitly allow future automatic charges when usage consumes the last credit.",
+            "type": "boolean"
+          },
+          "approved_quote_id": {
+            "description": "A successful manual purchase on this personal account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "authorization_id": {
+            "description": "A new random UUID per consent, reused on retries.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ]
+          },
+          "expected_payment_method_id": {
+            "description": "The default card approved for future charges.",
+            "type": "string"
+          },
+          "maximum_total_cents": {
+            "description": "Tax-inclusive maximum charge, equal to the approved manual payment, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "period_limit_cents": {
+            "description": "Maximum total automatic spending per billing period including tax, in USD cents.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "terms_version": {
+            "description": "Version shown at the time of consent.",
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "accept_automatic_charges",
+          "approved_quote_id",
+          "authorization_id",
+          "expected_payment_method_id",
+          "maximum_total_cents",
+          "period_limit_cents",
+          "terms_version"
+        ],
+        "additionalProperties": false
       },
       "Revolve": {
         "description": "The response from the `Revolve` endpoint.",
@@ -72379,6 +75943,68 @@
           }
         ]
       },
+      "SubmittedInputs": {
+        "description": "The order determines which part represents the job.",
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubmittedPart"
+            }
+          }
+        },
+        "required": [
+          "parts"
+        ]
+      },
+      "SubmittedPart": {
+        "type": "object",
+        "properties": {
+          "dependencies": {
+            "description": "KCL helpers resolved by the server in the same snapshot as the model.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "finish": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "project_version_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "supporting_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportingFile"
+            }
+          }
+        },
+        "required": [
+          "dependencies",
+          "finish",
+          "material",
+          "path",
+          "project_version_id",
+          "quantity",
+          "supporting_files"
+        ]
+      },
       "SubscriptionActionType": {
         "description": "Indicates which kind of Stripe intent requires customer action during subscription creation.",
         "oneOf": [
@@ -72413,6 +76039,68 @@
             "type": "string",
             "enum": [
               "contract"
+            ]
+          }
+        ]
+      },
+      "SubscriptionCheckout": {
+        "description": "A payment attempt, distinct from the plan currently in effect.",
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "description": "Original Stripe invoice. Pass this as the checkout query to resume verification.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Current checkout outcome.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionCheckoutStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "invoice_id",
+          "status"
+        ]
+      },
+      "SubscriptionCheckoutStatus": {
+        "description": "Outcome of the most recent subscription checkout.",
+        "oneOf": [
+          {
+            "description": "Complete the invoice PaymentIntent using the returned action.",
+            "type": "string",
+            "enum": [
+              "requires_action"
+            ]
+          },
+          {
+            "description": "Stripe has not finished collecting payment or applying the change.",
+            "type": "string",
+            "enum": [
+              "processing"
+            ]
+          },
+          {
+            "description": "Payment failed and the card cannot be used for this attempt.",
+            "type": "string",
+            "enum": [
+              "declined"
+            ]
+          },
+          {
+            "description": "The invoice was voided, the attempt expired or the subscription was canceled.",
+            "type": "string",
+            "enum": [
+              "canceled"
+            ]
+          },
+          {
+            "description": "Payment and the local subscription assignment are both confirmed.",
+            "type": "string",
+            "enum": [
+              "activated"
             ]
           }
         ]
@@ -72667,6 +76355,21 @@
           }
         ]
       },
+      "SupportingFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "project_version_id": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "path",
+          "project_version_id"
+        ]
+      },
       "SurfaceArea": {
         "description": "The surface area response.",
         "type": "object",
@@ -72744,6 +76447,40 @@
         "required": [
           "edges",
           "object_id"
+        ]
+      },
+      "SurfaceLocation": {
+        "description": "Defines a unique location on surface geometry.",
+        "oneOf": [
+          {
+            "description": "Location on the parametric representation of the surface.",
+            "type": "object",
+            "properties": {
+              "param": {
+                "type": "object",
+                "properties": {
+                  "u": {
+                    "description": "First parametric value",
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "v": {
+                    "description": "Second parametric value",
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "u",
+                  "v"
+                ]
+              }
+            },
+            "required": [
+              "param"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "Sweep": {
@@ -72987,7 +76724,7 @@
                 ]
               },
               "outputs": {
-                "description": "The output of the model in the given file format the user requested, base64 encoded. The key of the map is the path of the output file.",
+                "description": "In JSON, each output file in the requested format is encoded using URL-safe Base64 without padding. The key of the map is the path of the output file.",
                 "type": "object",
                 "additionalProperties": {
                   "title": "String",
@@ -76268,6 +80005,58 @@
             ]
           },
           {
+            "description": "Capture scene geometry and return a 3DM export.\n\nBy default, the capture runs at its place in the command stream. With an `execution_id`, it runs at the next eligible batch boundary of that KCL execution.\n\nOn success, the server sends a binary MessagePack `export` response with the 3DM file in `resp.data.files`. If the encoded file exceeds `max_bytes`, the server sends a JSON text error with code `preview_too_large`.",
+            "type": "object",
+            "properties": {
+              "compression": {
+                "nullable": true,
+                "description": "Optional compression of the 3DM file bytes. Compressed files use the `.3dm.zst` extension. The response envelope stays MessagePack.",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CompressionType"
+                  }
+                ]
+              },
+              "entity_ids": {
+                "description": "Bodies to capture. An empty list captures all visible bodies. With an execution ID, every explicitly selected body must exist at capture time. Missing body IDs return an error without retrying.",
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "execution_id": {
+                "nullable": true,
+                "description": "Request ID of an `ExecKclProject` previously sent on this connection. If omitted, the preview runs at its place in the modeling command queue. Only one preview may be outstanding per execution. If the execution is unavailable or finishes before capture, the server returns an error.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "max_bytes": {
+                "nullable": true,
+                "description": "Maximum 3DM size in bytes before optional compression, if specified.",
+                "type": "integer",
+                "format": "uint64",
+                "minimum": 0
+              },
+              "request_id": {
+                "description": "ID to correlate with the export response.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preview_export"
+                ]
+              }
+            },
+            "required": [
+              "request_id",
+              "type"
+            ]
+          },
+          {
             "description": "The client-to-server Ping to ensure the WebSocket stays alive.",
             "type": "object",
             "properties": {
@@ -76581,6 +80370,60 @@
           "message"
         ]
       },
+      "WhichEdge": {
+        "description": "Somewhere specific on a 3D body to create an anchor on.",
+        "oneOf": [
+          {
+            "description": "Find the edge topologically, by reference to the body's faces. Recommended to use this over other variants.",
+            "type": "object",
+            "properties": {
+              "specifier": {
+                "type": "object",
+                "properties": {
+                  "specifier": {
+                    "description": "The edge specifier that uniquely identifies this edge.",
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/EdgeSpecifier"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "specifier"
+                ]
+              }
+            },
+            "required": [
+              "specifier"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Find the edge by its ID. If possible, prefer Specifier.",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "object",
+                "properties": {
+                  "edge_id": {
+                    "description": "The unique ID of this edge.",
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "edge_id"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "Winding": {
         "description": "Direction of traversal around a planar curve, viewed from its positive normal.",
         "oneOf": [
@@ -76818,6 +80661,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/SubscriptionActionType"
+              }
+            ]
+          },
+          "checkout": {
+            "nullable": true,
+            "description": "Checkout result. The modeling app above always describes current access.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionCheckout"
               }
             ]
           },
