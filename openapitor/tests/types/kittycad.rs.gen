@@ -1317,6 +1317,150 @@ impl tabled::Tabled for AggregateUsageCollectionThresholdView {
     }
 }
 
+#[doc = "The response from `AnchorCreate`."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AnchorCreate {}
+
+impl std::fmt::Display for AnchorCreate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AnchorCreate {
+    const LENGTH: usize = 0;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+}
+
+#[doc = "Parameters for deriving and adjusting an anchor frame from part geometry."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AnchorCreateParams {
+    #[doc = "Where to place the anchor"]
+    pub location: AnchorLocation,
+    #[doc = "How to orient the anchor"]
+    pub orientation: AnchorOrientation,
+    #[doc = "These will get applied in order."]
+    #[serde(default)]
+    pub transforms: Vec<AnchorTransform>,
+}
+
+impl std::fmt::Display for AnchorCreateParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AnchorCreateParams {
+    const LENGTH: usize = 3;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.location).into(),
+            format!("{:?}", self.orientation).into(),
+            format!("{:?}", self.transforms).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["location".into(), "orientation".into(), "transforms".into()]
+    }
+}
+
+#[doc = "The location of an anchor specified using a face or edge."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum AnchorLocation {
+    #[doc = "A specific location on a specific face."]
+    #[serde(rename = "face")]
+    Face {
+        #[doc = "A specific face."]
+        face_id: uuid::Uuid,
+        #[doc = "A specific location on the face."]
+        location: SurfaceLocation,
+    },
+    #[doc = "A specific location on a specific edge. Useful for getting at a vertex."]
+    #[serde(rename = "edge")]
+    Edge {
+        #[doc = "A specific location on the edge."]
+        location: CurveLocation,
+        #[doc = "A specific edge."]
+        which_edge: WhichEdge,
+    },
+}
+
+#[doc = "The direction used to orient an anchor on part geometry."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum AnchorOrientation {
+    #[doc = "Use the face normal at the point on the face closest to the anchor location."]
+    #[serde(rename = "face_normal")]
+    FaceNormal {
+        #[doc = "The face that supplies the normal."]
+        entity_id: uuid::Uuid,
+    },
+    #[doc = "Use the edge direction at the point on the edge closest to the anchor location."]
+    #[serde(rename = "edge_direction")]
+    EdgeDirection {
+        #[doc = "The edge that supplies the direction."]
+        which_edge: WhichEdge,
+    },
+}
+
+#[doc = "An operation applied to an anchor frame in its local coordinates."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum AnchorTransform {
+    #[doc = "Reverse the direction of the anchor's local Z axis."]
+    #[serde(rename = "flip_z")]
+    FlipZ {},
+    #[doc = "Rotate about the anchor's local X axis."]
+    #[serde(rename = "rotate_about_x")]
+    RotateAboutX {
+        #[doc = "The rotation angle in degrees."]
+        degrees: f64,
+    },
+    #[doc = "Rotate about the anchor's local Y axis."]
+    #[serde(rename = "rotate_about_y")]
+    RotateAboutY {
+        #[doc = "The rotation angle in degrees."]
+        degrees: f64,
+    },
+    #[doc = "Rotate about the anchor's local Z axis."]
+    #[serde(rename = "rotate_about_z")]
+    RotateAboutZ {
+        #[doc = "The rotation angle in degrees."]
+        degrees: f64,
+    },
+    #[doc = "Translate the anchor in its local coordinate system."]
+    #[serde(rename = "translate")]
+    Translate {
+        #[doc = "The displacement along the anchor's local axes."]
+        vector: Point3D,
+    },
+}
+
 #[doc = "An angle, with a specific unit."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -1991,6 +2135,31 @@ impl tabled::Tabled for AnnotationMbdControlFrame {
     }
 }
 
+#[doc = "What kind of cut to measure"]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum AnnotationMbdDimensionCutType {
+    #[doc = "Flat cut"]
+    #[serde(rename = "flat")]
+    #[display("flat")]
+    Flat,
+    #[doc = "Fillet cut"]
+    #[serde(rename = "fillet")]
+    #[display("fillet")]
+    Fillet,
+}
+
 #[doc = "Parameters for defining a specific MBD Leader Position within an Entity"]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -2008,6 +2177,12 @@ pub enum AnnotationMbdLeaderPosition {
     #[doc = "Used in dimension measurements for the to_entity_leader_pos field. Determines the position using the previous \"from\" position stepped back (projected) onto the planar entity (via planar projection or vector dot product)"]
     #[serde(rename = "step_from")]
     StepFrom {},
+    #[doc = "Measures the dimension from the given \"from\" face position and the deepest cut (cut depth)"]
+    #[serde(rename = "cut_depth_from")]
+    CutDepthFrom {
+        #[doc = "The geometry of the cut face, which determines how the depth is measured."]
+        cut_type: AnnotationMbdDimensionCutType,
+    },
     #[doc = "Used in dimension measurements for the to_entity_leader_pos field. Automatically determines which type of leader position to use. If the entity is planar and this is a to_entity_leader_pos dimension field, then StepFrom is used. If the entity is circular or cylindrical, Centroid is used. If the entity is a linear edge NormalizedPos { 0.5, N/A } is used If no other cases apply, then NormalizedPos { 0.5, 0.5 } is used"]
     #[serde(rename = "auto")]
     Auto {},
@@ -2289,10 +2464,13 @@ pub struct Announcement {
     pub created_at: chrono::DateTime<chrono::Utc>,
     #[doc = "A UUID usually v4 or v7"]
     pub id: uuid::Uuid,
+    #[doc = "In ZDS, `zds_popup` identifies a dialog and `zds_hotspot` a tip next to a control. Other tags and untagged announcements are for banners."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
     pub title: String,
     pub updated_at: chrono::DateTime<chrono::Utc>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<AnnouncementVideo>,
 }
 
 impl std::fmt::Display for Announcement {
@@ -2307,7 +2485,7 @@ impl std::fmt::Display for Announcement {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for Announcement {
-    const LENGTH: usize = 7;
+    const LENGTH: usize = 8;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.active).into(),
@@ -2325,6 +2503,11 @@ impl tabled::Tabled for Announcement {
             },
             self.title.clone().into(),
             format!("{:?}", self.updated_at).into(),
+            if let Some(video) = &self.video {
+                format!("{:?}", video).into()
+            } else {
+                String::new().into()
+            },
         ]
     }
 
@@ -2337,6 +2520,7 @@ impl tabled::Tabled for Announcement {
             "tag".into(),
             "title".into(),
             "updated_at".into(),
+            "video".into(),
         ]
     }
 }
@@ -2419,6 +2603,52 @@ impl tabled::Tabled for AnnouncementResultsPage {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["items".into(), "next_page".into()]
+    }
+}
+
+#[doc = "A video, a standalone image, or a video with a cover image."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AnnouncementVideo {
+    #[doc = "HTTPS image URL. Shown on its own without a video, or as the cover before playback."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_url: Option<String>,
+    #[doc = "Direct HTTPS URL of the video."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+impl std::fmt::Display for AnnouncementVideo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AnnouncementVideo {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(cover_url) = &self.cover_url {
+                format!("{:?}", cover_url).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(url) = &self.url {
+                format!("{:?}", url).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["cover_url".into(), "url".into()]
     }
 }
 
@@ -3052,6 +3282,264 @@ impl tabled::Tabled for ApiTokenWithFullToken {
     }
 }
 
+#[doc = "Metadata for one uploaded output. Names identify matching multipart filenames."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ArtifactUploadSpec {
+    #[doc = "MIME type of the submitted bytes."]
+    pub content_type: String,
+    #[doc = "Extensible output family, such as snapshot, gltf, kcl_artifact_graph, or test_report."]
+    pub kind: String,
+    #[doc = "Output-specific metadata, such as a camera view or schema version."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<serde_json::Value>,
+    #[doc = "Logical output name, unique within this upload."]
+    pub name: String,
+}
+
+impl std::fmt::Display for ArtifactUploadSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ArtifactUploadSpec {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            self.content_type.clone().into(),
+            self.kind.clone().into(),
+            if let Some(metadata) = &self.metadata {
+                format!("{:?}", metadata).into()
+            } else {
+                String::new().into()
+            },
+            self.name.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "content_type".into(),
+            "kind".into(),
+            "metadata".into(),
+            "name".into(),
+        ]
+    }
+}
+
+#[doc = "Unit quaternion with scalar coefficient `w` and vector coefficients `x`, `y`, and `z`. All four coefficients are `f64`."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AssemblyComponentPlacementRotation {
+    pub w: f64,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+impl std::fmt::Display for AssemblyComponentPlacementRotation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AssemblyComponentPlacementRotation {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.w).into(),
+            format!("{:?}", self.x).into(),
+            format!("{:?}", self.y).into(),
+            format!("{:?}", self.z).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["w".into(), "x".into(), "y".into(), "z".into()]
+    }
+}
+
+#[doc = "The placement of a part instance in the assembly's coordinate system. Apply the rotation to a point in the part instance's coordinate system, **then** add the translation. The result is the point in the assembly's coordinate system.\n\nUsed for starting poses and poses returned by the solver."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AssemblyComponentPlacement {
+    #[doc = "Unit quaternion with scalar coefficient `w` and vector coefficients `x`, `y`, and `z`. All four coefficients are `f64`."]
+    pub rotation: AssemblyComponentPlacementRotation,
+    #[doc = "The part instance's origin in the assembly's coordinate system. Each coordinate is in millimeters on the wire."]
+    pub translation: Point3D,
+}
+
+impl std::fmt::Display for AssemblyComponentPlacement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AssemblyComponentPlacement {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.rotation).into(),
+            format!("{:?}", self.translation).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["rotation".into(), "translation".into()]
+    }
+}
+
+#[doc = "The response from the 'AssemblyDefinitionCreate'."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AssemblyDefinitionCreate {}
+
+impl std::fmt::Display for AssemblyDefinitionCreate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AssemblyDefinitionCreate {
+    const LENGTH: usize = 0;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+}
+
+#[doc = "The placements of part instances within an assembly definition."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AssemblyPose {
+    #[doc = "The placement of each specified part instance, keyed by its ID."]
+    pub placements: std::collections::HashMap<String, AssemblyComponentPlacement>,
+    #[doc = "The client-assigned ID of the pose within the assembly definition."]
+    pub pose_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for AssemblyPose {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AssemblyPose {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.placements).into(),
+            format!("{:?}", self.pose_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["placements".into(), "pose_id".into()]
+    }
+}
+
+#[doc = "The response from `AssemblySolve`."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AssemblySolve {
+    #[doc = "The resulting pose, stored under the request's `pose_id_result` in the assembly definition."]
+    pub pose: AssemblyPose,
+    #[doc = "The ID of the starting pose supplied as `pose_id_initial` in the request."]
+    pub pose_id_initial: uuid::Uuid,
+    #[doc = "The outcome selected by the engine."]
+    pub status: AssemblySolveStatus,
+}
+
+impl std::fmt::Display for AssemblySolve {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AssemblySolve {
+    const LENGTH: usize = 3;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.pose).into(),
+            format!("{:?}", self.pose_id_initial).into(),
+            format!("{:?}", self.status).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["pose".into(), "pose_id_initial".into(), "status".into()]
+    }
+}
+
+#[doc = "The outcome reported by the engine after attempting to solve an assembly."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum AssemblySolveStatus {
+    #[doc = "Every constraint error is within the allowed tolerance."]
+    #[serde(rename = "satisfied")]
+    #[display("satisfied")]
+    Satisfied,
+    #[doc = "The engine identified a set of constraints that cannot all be satisfied by any placement of the assembly's instances."]
+    #[serde(rename = "overconstrained")]
+    #[display("overconstrained")]
+    Overconstrained,
+    #[doc = "The solver stopped after reaching its configured limit on attempts to adjust placements. At least one constraint remains unmet at the returned pose. A satisfying pose may still exist."]
+    #[serde(rename = "attempt_limit")]
+    #[display("attempt_limit")]
+    AttemptLimit,
+}
+
 #[doc = "The output from the async API call."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -3315,7 +3803,7 @@ pub enum AsyncApiCallOutput {
         model_version: String,
         #[doc = "The output format of the model."]
         output_format: FileExportFormat,
-        #[doc = "The output of the model in the given file format the user requested, base64 encoded. The key of the map is the path of the output file."]
+        #[doc = "In JSON, each output file in the requested format is encoded using URL-safe Base64 without padding. The key of the map is the path of the output file."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outputs: Option<std::collections::HashMap<String, base64::Base64Data>>,
         #[doc = "The prompt."]
@@ -3565,6 +4053,95 @@ impl tabled::Tabled for AuthCallback {
             "id_token".into(),
             "state".into(),
             "user".into(),
+        ]
+    }
+}
+
+#[doc = "Consent, limits and progress for the current standard billing period."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct AutoRepurchase {
+    #[doc = "Original paid quote establishing the authorized terms."]
+    pub approved_quote_id: uuid::Uuid,
+    #[doc = "ID used when disabling this authorization."]
+    pub authorization_id: uuid::Uuid,
+    #[doc = "The exact offer authorized."]
+    pub bundle_id: uuid::Uuid,
+    #[doc = "General credits in each purchase, in USD cents."]
+    pub credit_cents: i64,
+    #[doc = "Maximum charge including tax, in USD cents."]
+    pub maximum_total_cents: i64,
+    #[doc = "A paused authorization will never retry. Revoke it and opt in again to resume."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_reason: Option<String>,
+    #[doc = "The only card that can be charged automatically."]
+    pub payment_method_id: String,
+    #[doc = "When the current billing period ends."]
+    pub period_ends_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Limit across all automatic authorizations for this period, in USD cents."]
+    pub period_limit_cents: i64,
+    #[doc = "Confirmed and pending automatic payments for this period, in USD cents."]
+    pub period_spent_cents: i64,
+    #[doc = "A pending depletion check, if any."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[doc = "Version of the terms the customer accepted."]
+    pub terms_version: i32,
+}
+
+impl std::fmt::Display for AutoRepurchase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for AutoRepurchase {
+    const LENGTH: usize = 12;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.approved_quote_id).into(),
+            format!("{:?}", self.authorization_id).into(),
+            format!("{:?}", self.bundle_id).into(),
+            format!("{:?}", self.credit_cents).into(),
+            format!("{:?}", self.maximum_total_cents).into(),
+            if let Some(pause_reason) = &self.pause_reason {
+                format!("{:?}", pause_reason).into()
+            } else {
+                String::new().into()
+            },
+            self.payment_method_id.clone().into(),
+            format!("{:?}", self.period_ends_at).into(),
+            format!("{:?}", self.period_limit_cents).into(),
+            format!("{:?}", self.period_spent_cents).into(),
+            if let Some(requested_at) = &self.requested_at {
+                format!("{:?}", requested_at).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.terms_version).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "approved_quote_id".into(),
+            "authorization_id".into(),
+            "bundle_id".into(),
+            "credit_cents".into(),
+            "maximum_total_cents".into(),
+            "pause_reason".into(),
+            "payment_method_id".into(),
+            "period_ends_at".into(),
+            "period_limit_cents".into(),
+            "period_spent_cents".into(),
+            "requested_at".into(),
+            "terms_version".into(),
         ]
     }
 }
@@ -4194,6 +4771,414 @@ impl tabled::Tabled for BoundingBox {
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["center".into(), "dimensions".into()]
+    }
+}
+
+#[doc = "Customer approval of a single checkout, including resuming authentication."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundleApproval {
+    #[doc = "Accept switching off personal pay-as-you-go after payment. This never enables automatic charges."]
+    pub accept_prepaid_billing: bool,
+    #[doc = "Exact tax-inclusive amount displayed at checkout, in USD cents."]
+    pub authorized_amount_cents: i64,
+    #[doc = "Exact saved card displayed at checkout."]
+    pub expected_payment_method_id: String,
+    #[doc = "Original quote ID. Repeating a request for this ID cannot buy twice."]
+    pub quote_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for BundleApproval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundleApproval {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.accept_prepaid_billing).into(),
+            format!("{:?}", self.authorized_amount_cents).into(),
+            self.expected_payment_method_id.clone().into(),
+            format!("{:?}", self.quote_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "accept_prepaid_billing".into(),
+            "authorized_amount_cents".into(),
+            "expected_payment_method_id".into(),
+            "quote_id".into(),
+        ]
+    }
+}
+
+#[doc = "The response to an authenticated payment submission."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundleCheckout {
+    #[doc = "Only present for the account owner's active bank challenge."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_secret: Option<String>,
+    #[doc = "Current attempt or existing paid receipt."]
+    pub purchase: BundlePurchase,
+}
+
+impl std::fmt::Display for BundleCheckout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundleCheckout {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(client_secret) = &self.client_secret {
+                format!("{:?}", client_secret).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.purchase).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["client_secret".into(), "purchase".into()]
+    }
+}
+
+#[doc = "A currently available personal bundle. All amounts are USD cents."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundleOffer {
+    #[doc = "Whether the customer may separately authorize repurchase."]
+    pub allow_repurchase: bool,
+    #[doc = "Select this offer to calculate tax and get a quote."]
+    pub bundle_id: uuid::Uuid,
+    #[doc = "General Zoo credits added on successful collection."]
+    pub credit_cents: i64,
+    #[doc = "Price before tax."]
+    pub price_cents: i64,
+}
+
+impl std::fmt::Display for BundleOffer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundleOffer {
+    const LENGTH: usize = 4;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.allow_repurchase).into(),
+            format!("{:?}", self.bundle_id).into(),
+            format!("{:?}", self.credit_cents).into(),
+            format!("{:?}", self.price_cents).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "allow_repurchase".into(),
+            "bundle_id".into(),
+            "credit_cents".into(),
+            "price_cents".into(),
+        ]
+    }
+}
+
+#[doc = "The customer's current bundle billing state."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundleOverview {
+    #[doc = "The customer's active or paused consent. Absent by default."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_repurchase: Option<AutoRepurchase>,
+    #[doc = "Offers currently available to this customer."]
+    pub offers: Vec<BundleOffer>,
+    #[doc = "A successful bundle purchase disables pay-as-you-go usage for this account."]
+    pub prepaid: bool,
+    #[doc = "The most recent 20 purchases, including attempts needing customer action."]
+    pub purchases: Vec<BundlePurchase>,
+    #[doc = "Version of the repurchase terms to display and explicitly accept."]
+    pub repurchase_terms_version: i32,
+}
+
+impl std::fmt::Display for BundleOverview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundleOverview {
+    const LENGTH: usize = 5;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            if let Some(auto_repurchase) = &self.auto_repurchase {
+                format!("{:?}", auto_repurchase).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.offers).into(),
+            format!("{:?}", self.prepaid).into(),
+            format!("{:?}", self.purchases).into(),
+            format!("{:?}", self.repurchase_terms_version).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "auto_repurchase".into(),
+            "offers".into(),
+            "prepaid".into(),
+            "purchases".into(),
+            "repurchase_terms_version".into(),
+        ]
+    }
+}
+
+#[doc = "A purchase or attempt for this account, with no authentication secrets."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundlePurchase {
+    #[doc = "Whether this attempt was initiated by a repurchase authorization."]
+    pub automatic: bool,
+    #[doc = "Catalog offer purchased."]
+    pub bundle_id: uuid::Uuid,
+    #[doc = "When the payment was requested."]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Credit value in USD cents."]
+    pub credit_cents: i64,
+    #[doc = "Deadline to resolve any required customer action."]
+    pub expires_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Reason for a cancellation or payment review. A reversal_needs_review result requires support."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    #[doc = "The card selected for this attempt."]
+    pub payment_method_id: String,
+    #[doc = "Stable ID of the quote, payment and Zoo invoice."]
+    pub quote_id: uuid::Uuid,
+    #[doc = "Stripe receipt for a confirmed payment, if available."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_url: Option<String>,
+    #[doc = "Current payment and fulfillment state."]
+    pub status: BundlePurchaseStatus,
+    #[doc = "Tax in USD cents."]
+    pub tax_cents: i64,
+    #[doc = "Card amount, including tax, in USD cents."]
+    pub total_cents: i64,
+}
+
+impl std::fmt::Display for BundlePurchase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundlePurchase {
+    const LENGTH: usize = 12;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.automatic).into(),
+            format!("{:?}", self.bundle_id).into(),
+            format!("{:?}", self.created_at).into(),
+            format!("{:?}", self.credit_cents).into(),
+            format!("{:?}", self.expires_at).into(),
+            if let Some(failure) = &self.failure {
+                format!("{:?}", failure).into()
+            } else {
+                String::new().into()
+            },
+            self.payment_method_id.clone().into(),
+            format!("{:?}", self.quote_id).into(),
+            if let Some(receipt_url) = &self.receipt_url {
+                format!("{:?}", receipt_url).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.status).into(),
+            format!("{:?}", self.tax_cents).into(),
+            format!("{:?}", self.total_cents).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "automatic".into(),
+            "bundle_id".into(),
+            "created_at".into(),
+            "credit_cents".into(),
+            "expires_at".into(),
+            "failure".into(),
+            "payment_method_id".into(),
+            "quote_id".into(),
+            "receipt_url".into(),
+            "status".into(),
+            "tax_cents".into(),
+            "total_cents".into(),
+        ]
+    }
+}
+
+#[doc = "The current outcome of one bundle purchase."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum BundlePurchaseStatus {
+    #[doc = "The payment is pending or under review. Check failure before retrying."]
+    #[serde(rename = "processing")]
+    #[display("processing")]
+    Processing,
+    #[doc = "Resubmit the same approval on session. Complete any returned card challenge, then resubmit."]
+    #[serde(rename = "requires_action")]
+    #[display("requires_action")]
+    RequiresAction,
+    #[doc = "Credits were granted. Check failure for a subsequent reversal under review."]
+    #[serde(rename = "paid")]
+    #[display("paid")]
+    Paid,
+    #[doc = "No credits were granted. A new purchase requires a new quote."]
+    #[serde(rename = "canceled")]
+    #[display("canceled")]
+    Canceled,
+}
+
+#[doc = "Review these terms before authorizing a purchase. A quote does not charge a card."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundleQuote {
+    #[doc = "Brand shown for the selected card."]
+    pub card_brand: String,
+    #[doc = "Last four digits shown for the selected card."]
+    #[serde(rename = "card_last4")]
+    pub card_last_4: String,
+    #[doc = "Deadline to approve the quoted price."]
+    pub expires_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "The selected offer."]
+    pub offer: BundleOffer,
+    #[doc = "Default payment method that will be charged."]
+    pub payment_method_id: String,
+    #[doc = "One immutable purchase identity. Reuse this ID on retries."]
+    pub quote_id: uuid::Uuid,
+    #[doc = "Tax in USD cents."]
+    pub tax_cents: i64,
+    #[doc = "Exact amount to collect from the card in USD cents."]
+    pub total_cents: i64,
+}
+
+impl std::fmt::Display for BundleQuote {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundleQuote {
+    const LENGTH: usize = 8;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            self.card_brand.clone().into(),
+            self.card_last_4.clone().into(),
+            format!("{:?}", self.expires_at).into(),
+            format!("{:?}", self.offer).into(),
+            self.payment_method_id.clone().into(),
+            format!("{:?}", self.quote_id).into(),
+            format!("{:?}", self.tax_cents).into(),
+            format!("{:?}", self.total_cents).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "card_brand".into(),
+            "card_last_4".into(),
+            "expires_at".into(),
+            "offer".into(),
+            "payment_method_id".into(),
+            "quote_id".into(),
+            "tax_cents".into(),
+            "total_cents".into(),
+        ]
+    }
+}
+
+#[doc = "Request a tax-inclusive price for one offer."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct BundleQuoteRequest {
+    #[doc = "The catalog offer selected by the customer."]
+    pub bundle_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for BundleQuoteRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for BundleQuoteRequest {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.bundle_id).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["bundle_id".into()]
     }
 }
 
@@ -5461,7 +6446,7 @@ impl tabled::Tabled for ComponentTransform {
     }
 }
 
-#[doc = "Compression requested for a binary command response. Small or incompressible responses may remain uncompressed."]
+#[doc = "Compression requested by a command. Small or incompressible payloads may remain uncompressed."]
 #[derive(
     Default,
     serde :: Serialize,
@@ -5477,7 +6462,7 @@ impl tabled::Tabled for ComponentTransform {
 #[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 #[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
 pub enum CompressionType {
-    #[doc = "Zstandard framing, detected by magic bytes `28 b5 2f fd`, around the complete MessagePack response."]
+    #[doc = "Zstandard framing, detected by magic bytes `28 b5 2f fd`."]
     #[serde(rename = "zstd")]
     #[display("zstd")]
     #[default]
@@ -5863,6 +6848,37 @@ impl tabled::Tabled for CreateAddressRequest {
             "label".into(),
             "postal".into(),
         ]
+    }
+}
+
+#[doc = "Publish one or more outputs atomically. Provenance is assigned by the server."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct CreateArtifactsRequest {
+    #[doc = "Exact set of multipart file parts expected in this request."]
+    pub artifacts: Vec<ArtifactUploadSpec>,
+}
+
+impl std::fmt::Display for CreateArtifactsRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for CreateArtifactsRequest {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.artifacts).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["artifacts".into()]
     }
 }
 
@@ -6686,6 +7702,22 @@ impl tabled::Tabled for CurveGetType {
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["curve_type".into()]
     }
+}
+
+#[doc = "Defines a unique location on curve geometry."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum CurveLocation {
+    #[doc = "Location on the parametric representation of the curve."]
+    #[serde(rename = "param")]
+    Param {
+        #[doc = "The parametric value. 0 is the start, 1 is the end, 0.5 is the midpoint."]
+        t: f64,
+    },
+    #[doc = "The center of a circular edge. Works with circles or circular arcs."]
+    #[serde(rename = "circular_center")]
+    CircularCenter {},
 }
 
 #[doc = "The response from the `CurveSetConstraint` endpoint."]
@@ -9174,6 +10206,10 @@ pub enum ErrorCode {
     #[serde(rename = "invalid_bson")]
     #[display("invalid_bson")]
     InvalidBson,
+    #[doc = "The encoded preview exceeds the requested size limit."]
+    #[serde(rename = "preview_too_large")]
+    #[display("preview_too_large")]
+    PreviewTooLarge,
     #[doc = "Client sent a message which is not accepted over this protocol."]
     #[serde(rename = "wrong_protocol")]
     #[display("wrong_protocol")]
@@ -10995,6 +12031,9 @@ pub struct FactoryCustomerJobDetail {
     pub is_expedited: bool,
     #[doc = "The same summary returned by the customer job list."]
     pub job: FactoryCustomerJobSummary,
+    #[doc = "The Studio Project for a saved-Project submission."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<uuid::Uuid>,
     #[doc = "The active published quote, excluding all internal costing and worksheet notes."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quote: Option<FactoryCustomerQuote>,
@@ -11015,7 +12054,7 @@ impl std::fmt::Display for FactoryCustomerJobDetail {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryCustomerJobDetail {
-    const LENGTH: usize = 5;
+    const LENGTH: usize = 6;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             if let Some(current_version) = &self.current_version {
@@ -11025,6 +12064,11 @@ impl tabled::Tabled for FactoryCustomerJobDetail {
             },
             format!("{:?}", self.is_expedited).into(),
             format!("{:?}", self.job).into(),
+            if let Some(project_id) = &self.project_id {
+                format!("{:?}", project_id).into()
+            } else {
+                String::new().into()
+            },
             if let Some(quote) = &self.quote {
                 format!("{:?}", quote).into()
             } else {
@@ -11043,13 +12087,14 @@ impl tabled::Tabled for FactoryCustomerJobDetail {
             "current_version".into(),
             "is_expedited".into(),
             "job".into(),
+            "project_id".into(),
             "quote".into(),
             "shipping_info".into(),
         ]
     }
 }
 
-#[doc = "Minimized submitted-file metadata, without Project identifiers or storage locations."]
+#[doc = "Minimized submitted-file metadata, without storage locations."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
 )]
@@ -11058,6 +12103,9 @@ pub struct FactoryCustomerJobFile {
     pub download_url: String,
     #[doc = "Submitted file's display name."]
     pub file_name: String,
+    #[doc = "Source snapshot for distinguishing files with the same path."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_version_id: Option<uuid::Uuid>,
 }
 
 impl std::fmt::Display for FactoryCustomerJobFile {
@@ -11072,16 +12120,25 @@ impl std::fmt::Display for FactoryCustomerJobFile {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryCustomerJobFile {
-    const LENGTH: usize = 2;
+    const LENGTH: usize = 3;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             self.download_url.clone().into(),
             self.file_name.clone().into(),
+            if let Some(project_version_id) = &self.project_version_id {
+                format!("{:?}", project_version_id).into()
+            } else {
+                String::new().into()
+            },
         ]
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["download_url".into(), "file_name".into()]
+        vec![
+            "download_url".into(),
+            "file_name".into(),
+            "project_version_id".into(),
+        ]
     }
 }
 
@@ -11097,6 +12154,12 @@ pub struct FactoryCustomerJobSummary {
     pub current_version_id: Option<uuid::Uuid>,
     #[doc = "Stable customer-facing job identifier."]
     pub id: uuid::Uuid,
+    #[doc = "Set only when the current revision has explicit part specifications."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_count: Option<i32>,
+    #[doc = "The source Project of a Studio job."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<uuid::Uuid>,
     #[doc = "Current manufacturing workflow status."]
     pub status: String,
     #[doc = "When the job was last updated."]
@@ -11115,7 +12178,7 @@ impl std::fmt::Display for FactoryCustomerJobSummary {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryCustomerJobSummary {
-    const LENGTH: usize = 5;
+    const LENGTH: usize = 7;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.created_at).into(),
@@ -11125,6 +12188,16 @@ impl tabled::Tabled for FactoryCustomerJobSummary {
                 String::new().into()
             },
             format!("{:?}", self.id).into(),
+            if let Some(part_count) = &self.part_count {
+                format!("{:?}", part_count).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(project_id) = &self.project_id {
+                format!("{:?}", project_id).into()
+            } else {
+                String::new().into()
+            },
             self.status.clone().into(),
             format!("{:?}", self.updated_at).into(),
         ]
@@ -11135,6 +12208,8 @@ impl tabled::Tabled for FactoryCustomerJobSummary {
             "created_at".into(),
             "current_version_id".into(),
             "id".into(),
+            "part_count".into(),
+            "project_id".into(),
             "status".into(),
             "updated_at".into(),
         ]
@@ -11243,6 +12318,9 @@ pub struct FactoryCustomerJobVersion {
     pub preview_url: Option<String>,
     #[doc = "Customer-visible fields from the version's intake payload."]
     pub specs: serde_json::Value,
+    #[doc = "Model sources and part specifications for uploaded or saved Project parts."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submitted_inputs: Option<SubmittedInputs>,
 }
 
 impl std::fmt::Display for FactoryCustomerJobVersion {
@@ -11257,7 +12335,7 @@ impl std::fmt::Display for FactoryCustomerJobVersion {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryCustomerJobVersion {
-    const LENGTH: usize = 7;
+    const LENGTH: usize = 8;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.created_at).into(),
@@ -11275,6 +12353,11 @@ impl tabled::Tabled for FactoryCustomerJobVersion {
                 String::new().into()
             },
             format!("{:?}", self.specs).into(),
+            if let Some(submitted_inputs) = &self.submitted_inputs {
+                format!("{:?}", submitted_inputs).into()
+            } else {
+                String::new().into()
+            },
         ]
     }
 
@@ -11287,6 +12370,7 @@ impl tabled::Tabled for FactoryCustomerJobVersion {
             "preview_status".into(),
             "preview_url".into(),
             "specs".into(),
+            "submitted_inputs".into(),
         ]
     }
 }
@@ -11397,6 +12481,9 @@ pub struct FactoryCustomerQuote {
     pub price_per_part_cents: Option<i64>,
     #[doc = "Most recent explicit send, including resends of this same offer."]
     pub published_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Outcomes of the exact published worksheet, in submission order. Absent for legacy offers."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote_lines: Option<Vec<FactoryCustomerQuoteLine>>,
     #[doc = "Customer shipping charge in USD cents: zero for standard shipping, or the expedited upgrade."]
     pub shipping_cents: i64,
     #[doc = "Part selling subtotal in USD cents, excluding shipping upgrades and tax."]
@@ -11416,7 +12503,7 @@ impl std::fmt::Display for FactoryCustomerQuote {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryCustomerQuote {
-    const LENGTH: usize = 12;
+    const LENGTH: usize = 13;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             self.delivery_estimate.clone().into(),
@@ -11440,6 +12527,11 @@ impl tabled::Tabled for FactoryCustomerQuote {
                 String::new().into()
             },
             format!("{:?}", self.published_at).into(),
+            if let Some(quote_lines) = &self.quote_lines {
+                format!("{:?}", quote_lines).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.shipping_cents).into(),
             format!("{:?}", self.subtotal_cents).into(),
             format!("{:?}", self.total_before_tax_cents).into(),
@@ -11457,11 +12549,35 @@ impl tabled::Tabled for FactoryCustomerQuote {
             "part_quantity".into(),
             "price_per_part_cents".into(),
             "published_at".into(),
+            "quote_lines".into(),
             "shipping_cents".into(),
             "subtotal_cents".into(),
             "total_before_tax_cents".into(),
         ]
     }
+}
+
+#[doc = "A published outcome for one requested part. This type contains no private costs or notes."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+#[serde(tag = "status")]
+pub enum FactoryCustomerQuoteLine {
+    #[serde(rename = "priced")]
+    Priced {
+        path: String,
+        #[doc = "Rounded for display only; the exact subtotal is the price of the line."]
+        price_per_part_cents: i64,
+        quantity: i64,
+        subtotal_cents: i64,
+    },
+    #[serde(rename = "not_quoted")]
+    NotQuoted {
+        path: String,
+        quantity: i64,
+        reason: String,
+    },
 }
 
 #[doc = "A settled Zoo invoice and its itemized purchase."]
@@ -11517,6 +12633,12 @@ pub struct FactoryInvoiceLine {
     pub amount_cents: i64,
     #[doc = "Customer-visible line description."]
     pub description: String,
+    #[doc = "Submitted model path for an itemized manufacturing charge."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[doc = "Quantity purchased on an itemized manufacturing charge."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantity: Option<i64>,
 }
 
 impl std::fmt::Display for FactoryInvoiceLine {
@@ -11531,16 +12653,31 @@ impl std::fmt::Display for FactoryInvoiceLine {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for FactoryInvoiceLine {
-    const LENGTH: usize = 2;
+    const LENGTH: usize = 4;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.amount_cents).into(),
             self.description.clone().into(),
+            if let Some(path) = &self.path {
+                format!("{:?}", path).into()
+            } else {
+                String::new().into()
+            },
+            if let Some(quantity) = &self.quantity {
+                format!("{:?}", quantity).into()
+            } else {
+                String::new().into()
+            },
         ]
     }
 
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
-        vec!["amount_cents".into(), "description".into()]
+        vec![
+            "amount_cents".into(),
+            "description".into(),
+            "path".into(),
+            "quantity".into(),
+        ]
     }
 }
 
@@ -12096,14 +13233,6 @@ pub enum Feature {
     #[serde(rename = "email_with_s_e_s")]
     #[display("email_with_s_e_s")]
     EmailWithSES,
-    #[doc = "Grants access to the internal execution jobs API."]
-    #[serde(rename = "execution_jobs")]
-    #[display("execution_jobs")]
-    ExecutionJobs,
-    #[doc = "Enables the authenticated hosted MCP proxy."]
-    #[serde(rename = "hosted_mcp")]
-    #[display("hosted_mcp")]
-    HostedMcp,
     #[doc = "Ingest documents and images in org datasets using cloud projects."]
     #[serde(rename = "org_dataset_reference_files")]
     #[display("org_dataset_reference_files")]
@@ -12148,6 +13277,10 @@ pub enum Feature {
     #[serde(rename = "drawings")]
     #[display("drawings")]
     Drawings,
+    #[doc = "Enables the IFC Model Tree plugin in Zoo Design Studio."]
+    #[serde(rename = "ifc_model_tree")]
+    #[display("ifc_model_tree")]
+    IfcModelTree,
     #[doc = "Enables the Scene browser and model tree UI in Zoo Design Studio."]
     #[serde(rename = "scene_browser")]
     #[display("scene_browser")]
@@ -12188,10 +13321,6 @@ pub enum Feature {
     #[serde(rename = "zookeeper_pydantic_ai")]
     #[display("zookeeper_pydantic_ai")]
     ZookeeperPydanticAi,
-    #[doc = "Enables sponsored, time-limited KCL project migration."]
-    #[serde(rename = "zookeeper_kcl_migration")]
-    #[display("zookeeper_kcl_migration")]
-    ZookeeperKclMigration,
     #[doc = "Allow creating a session via an existing API key"]
     #[serde(rename = "unsafe_allow_api_key_auth")]
     #[display("unsafe_allow_api_key_auth")]
@@ -15732,6 +16861,115 @@ impl tabled::Tabled for Mass {
     }
 }
 
+#[doc = "A constraint between two anchors in an assembly definition."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct Mate {
+    #[doc = "How to constrain the two anchors."]
+    pub mate_type: MateType,
+    #[doc = "Which two anchors are being constrained."]
+    pub targets: Vec<MateTarget>,
+}
+
+impl std::fmt::Display for Mate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for Mate {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.mate_type).into(),
+            format!("{:?}", self.targets).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["mate_type".into(), "targets".into()]
+    }
+}
+
+#[doc = "A reference to an anchor associated with a part instance."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct MateTarget {
+    #[doc = "The anchor frame ID."]
+    pub anchor_id: uuid::Uuid,
+    #[doc = "The associated part instance ID."]
+    pub part_instance_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for MateTarget {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for MateTarget {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.anchor_id).into(),
+            format!("{:?}", self.part_instance_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["anchor_id".into(), "part_instance_id".into()]
+    }
+}
+
+#[doc = "How to constrain bodies in an assembly."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum MateType {
+    #[doc = "Ball"]
+    #[serde(rename = "spherical")]
+    Spherical {},
+    #[doc = "The two anchors must be this Euclidean distance apart."]
+    #[serde(rename = "distance")]
+    Distance {
+        #[doc = "The desired distance."]
+        distance: f64,
+    },
+    #[doc = "Hinge"]
+    #[serde(rename = "revolute")]
+    Revolute {},
+    #[doc = "Constrain the bodies to a single axis, while allowing them to rotate about and slide along that axis."]
+    #[serde(rename = "cylindrical")]
+    Cylindrical {},
+    #[doc = "Fixed, fastened"]
+    #[serde(rename = "weld")]
+    Weld {},
+    #[doc = "Slider"]
+    #[serde(rename = "prismatic")]
+    Prismatic {},
+    #[doc = "Hooke"]
+    #[serde(rename = "universal")]
+    Universal {},
+    #[doc = "The normals of these planes must be parallel. The planes can still slide in X and Y directions, or rotate around their normal. 3 degrees of freedom."]
+    #[serde(rename = "planar")]
+    Planar {},
+    #[doc = "One chosen point on the second body stays in a plane attached to the first. That point can slide within the plane, and the body can rotate freely around that point. 5 degrees of freedom."]
+    #[serde(rename = "point_on_plane")]
+    PointOnPlane {},
+}
+
 #[doc = "MBD symbol type"]
 #[derive(
     serde :: Serialize,
@@ -16203,6 +17441,9 @@ pub enum MlCopilotClientMessage {
         #[doc = "The user can send additional files like images or PDFs to provide more context."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         additional_files: Option<Vec<MlCopilotFile>>,
+        #[doc = "Opt in to a worker save against this cloud revision. Requires empty current_files."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cloud_project: Option<MlCopilotCloudProject>,
         #[doc = "The content of the user's message."]
         content: String,
         #[doc = "Stable identifier used to correlate this user request across services."]
@@ -16320,6 +17561,75 @@ pub enum MlCopilotClientMessage {
         #[doc = "Client identifier echoed in the page response or error."]
         request_id: String,
     },
+}
+
+#[doc = "A saved cloud revision selected by the editor for this user turn."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct MlCopilotCloudProject {
+    #[doc = "Projects API content revision acknowledged by the editor."]
+    pub expected_revision: String,
+    #[doc = "Namespaced cloud project identifier (`cloud:<UUID>`)."]
+    pub project_id: String,
+}
+
+impl std::fmt::Display for MlCopilotCloudProject {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for MlCopilotCloudProject {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            self.expected_revision.clone().into(),
+            self.project_id.clone().into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["expected_revision".into(), "project_id".into()]
+    }
+}
+
+#[doc = "Metadata acknowledged by the Projects API after a conditional save."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct MlCopilotCloudSaveReceipt {
+    #[doc = "Cloud project UUID."]
+    pub id: String,
+    #[doc = "Newly saved Projects API content revision."]
+    pub revision: String,
+}
+
+impl std::fmt::Display for MlCopilotCloudSaveReceipt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for MlCopilotCloudSaveReceipt {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![self.id.clone().into(), self.revision.clone().into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["id".into(), "revision".into()]
+    }
 }
 
 #[doc = "A file that can be transferred between the client and server."]
@@ -16647,6 +17957,9 @@ pub enum MlCopilotServerMessage {
     #[doc = "The ID of the conversation, which can be used to track the session."]
     #[serde(rename = "conversation_id")]
     ConversationId {
+        #[doc = "Present when this worker supports saving an explicitly selected cloud revision."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cloud_project_save: Option<bool>,
         #[doc = "The unique identifier for the conversation."]
         conversation_id: String,
     },
@@ -17249,6 +18562,18 @@ pub enum MlToolResult {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zookeeper_edit_patch: Option<ZookeeperEditPatch>,
     },
+    #[doc = "One completed, revision-conditional cloud project save."]
+    #[serde(rename = "cloud_project_saved")]
+    CloudProjectSaved {
+        #[doc = "Stable identity for deduplicating this save notification."]
+        call_id: String,
+        #[doc = "Whether the save succeeded."]
+        ok: bool,
+        #[doc = "Project and revision acknowledged by the storage service."]
+        output: MlCopilotCloudSaveReceipt,
+        #[doc = "Namespaced identifier of the saved cloud project."]
+        project_id: String,
+    },
     #[doc = "Mechanical knowledge base response."]
     #[serde(rename = "mechanical_knowledge_base")]
     MechanicalKnowledgeBase {
@@ -17805,7 +19130,7 @@ pub enum ModelingCmd {
     #[doc = "Export the scene to a file.\n\nThe response is a MsgPack-encoded message in a WebSocket binary frame."]
     #[serde(rename = "export3d")]
     Export3D {
-        #[doc = "Optional compression for the binary response. Defaults to uncompressed."]
+        #[doc = "Optional compression of the complete binary MessagePack response. Defaults to uncompressed."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         compression: Option<CompressionType>,
         #[doc = "IDs of the entities to be exported. If this is empty, then all entities are exported."]
@@ -19087,6 +20412,42 @@ pub enum ModelingCmd {
     SetKclVersion {
         #[doc = "Which KCL version the following commands should be executed with."]
         kcl_version: KclVersion,
+    },
+    #[doc = "Create an anchor. Its ID is the ID of this command."]
+    #[serde(rename = "anchor_create")]
+    AnchorCreate {
+        #[doc = "How to create the anchor."]
+        params: AnchorCreateParams,
+    },
+    #[doc = "Solve an assembly definition from a stored starting pose. Store the resulting pose under the client-assigned ID and return the pose with the solve status."]
+    #[serde(rename = "assembly_solve")]
+    AssemblySolve {
+        #[doc = "The assembly definition to solve."]
+        assembly_definition_id: uuid::Uuid,
+        #[doc = "The starting pose in that definition."]
+        pose_id_initial: uuid::Uuid,
+        #[doc = "The client-assigned ID for the resulting pose in that definition."]
+        pose_id_result: uuid::Uuid,
+    },
+    #[doc = "Define a part. Its ID is the ID of this command."]
+    #[serde(rename = "part_definition_create")]
+    PartDefinitionCreate {
+        #[doc = "Geometric body that will be used for the part. Currently this removes the body from the 3D scene and moves it into the part definition."]
+        body_id: uuid::Uuid,
+    },
+    #[doc = "Create an assembly definition with its children, constraints, and starting poses. The definition's ID is the ID of this command."]
+    #[serde(rename = "assembly_definition_create")]
+    AssemblyDefinitionCreate {
+        #[doc = "Anchors associated with part instances in this definition."]
+        anchors: Vec<MateTarget>,
+        #[doc = "ID of the part instance to hold fixed during solving."]
+        grounded_instance_id: uuid::Uuid,
+        #[doc = "Constraints between pairs of anchors in this definition."]
+        mates: Vec<Mate>,
+        #[doc = "Part instances to create as immediate children of the definition."]
+        part_instances: Vec<PartInstanceCreateParams>,
+        #[doc = "Starting poses for this definition. At least one pose is required."]
+        poses: Vec<AssemblyPose>,
     },
 }
 
@@ -20963,6 +22324,26 @@ pub enum OkModelingCmdResponse {
     SetKclVersion {
         #[doc = "The response from the 'SetKclVersion'."]
         data: SetKclVersion,
+    },
+    #[serde(rename = "anchor_create")]
+    AnchorCreate {
+        #[doc = "The response from `AnchorCreate`."]
+        data: AnchorCreate,
+    },
+    #[serde(rename = "assembly_solve")]
+    AssemblySolve {
+        #[doc = "The response from `AssemblySolve`."]
+        data: AssemblySolve,
+    },
+    #[serde(rename = "part_definition_create")]
+    PartDefinitionCreate {
+        #[doc = "The response from the 'PartDefinitionCreate'."]
+        data: PartDefinitionCreate,
+    },
+    #[serde(rename = "assembly_definition_create")]
+    AssemblyDefinitionCreate {
+        #[doc = "The response from the 'AssemblyDefinitionCreate'."]
+        data: AssemblyDefinitionCreate,
     },
 }
 
@@ -22892,6 +24273,70 @@ pub enum OutputFormat3D {
     },
 }
 
+#[doc = "The response from the 'PartDefinitionCreate'."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct PartDefinitionCreate {}
+
+impl std::fmt::Display for PartDefinitionCreate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for PartDefinitionCreate {
+    const LENGTH: usize = 0;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+}
+
+#[doc = "A part instance to create as an immediate child of an assembly definition."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct PartInstanceCreateParams {
+    #[doc = "The part definition to use for the new part instance."]
+    pub part_definition_id: uuid::Uuid,
+    #[doc = "The client-assigned ID of the new part instance."]
+    pub part_instance_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for PartInstanceCreateParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for PartInstanceCreateParams {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.part_definition_id).into(),
+            format!("{:?}", self.part_instance_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["part_definition_id".into(), "part_instance_id".into()]
+    }
+}
+
 #[doc = "The path component command type (within a Path)"]
 #[derive(
     serde :: Serialize,
@@ -24236,6 +25681,181 @@ pub enum ProjectArchiveFormat {
     Zip,
 }
 
+#[doc = "One immutable, version-owned output. Storage coordinates stay internal."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ProjectArtifact {
+    #[doc = "Size of the stored contents in bytes."]
+    pub byte_size: i64,
+    #[doc = "MIME type of the stored bytes."]
+    pub content_type: String,
+    #[doc = "Time the artifact was published."]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    #[doc = "Authenticated uploader, when known."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<uuid::Uuid>,
+    #[doc = "Server-assigned immutable identifier."]
+    pub id: uuid::Uuid,
+    #[doc = "Extensible output kind, such as snapshot, gltf, or test_report."]
+    pub kind: String,
+    #[doc = "Metadata object supplied by the uploader or generator."]
+    pub metadata: serde_json::Value,
+    #[doc = "Logical output filename."]
+    pub name: String,
+    #[doc = "Server-assigned provenance: user_upload, kcl_execution, or legacy_preview."]
+    pub producer: String,
+    #[doc = "Generator implementation version, when known."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub producer_version: Option<String>,
+    #[doc = "Project that owns these outputs."]
+    pub project_id: uuid::Uuid,
+    #[doc = "Lowercase hexadecimal SHA-256 checksum of the contents."]
+    #[serde(rename = "sha256")]
+    pub sha_256: String,
+    #[doc = "Exact saved source version used for these outputs."]
+    pub version_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for ProjectArtifact {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ProjectArtifact {
+    const LENGTH: usize = 13;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.byte_size).into(),
+            self.content_type.clone().into(),
+            format!("{:?}", self.created_at).into(),
+            if let Some(created_by) = &self.created_by {
+                format!("{:?}", created_by).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.id).into(),
+            self.kind.clone().into(),
+            format!("{:?}", self.metadata).into(),
+            self.name.clone().into(),
+            self.producer.clone().into(),
+            if let Some(producer_version) = &self.producer_version {
+                format!("{:?}", producer_version).into()
+            } else {
+                String::new().into()
+            },
+            format!("{:?}", self.project_id).into(),
+            self.sha_256.clone().into(),
+            format!("{:?}", self.version_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "byte_size".into(),
+            "content_type".into(),
+            "created_at".into(),
+            "created_by".into(),
+            "id".into(),
+            "kind".into(),
+            "metadata".into(),
+            "name".into(),
+            "producer".into(),
+            "producer_version".into(),
+            "project_id".into(),
+            "sha_256".into(),
+            "version_id".into(),
+        ]
+    }
+}
+
+#[doc = "A single page of results"]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ProjectArtifactResultsPage {
+    #[doc = "list of items on this page of results"]
+    pub items: Vec<ProjectArtifact>,
+    #[doc = "token used to fetch the next page of results (if any)"]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_page: Option<String>,
+}
+
+impl std::fmt::Display for ProjectArtifactResultsPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "requests")]
+impl crate::types::paginate::Pagination for ProjectArtifactResultsPage {
+    type Item = ProjectArtifact;
+    fn has_more_pages(&self) -> bool {
+        self.next_page.is_some()
+    }
+
+    fn next_page_token(&self) -> Option<String> {
+        self.next_page.clone()
+    }
+
+    fn next_page(
+        &self,
+        req: reqwest::Request,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        self.next_page_with_param(req, "next_page")
+    }
+
+    fn next_page_with_param(
+        &self,
+        req: reqwest::Request,
+        page_param: &str,
+    ) -> anyhow::Result<reqwest::Request, crate::types::error::Error> {
+        let mut req = req.try_clone().ok_or_else(|| {
+            crate::types::error::Error::InvalidRequest(format!(
+                "failed to clone request: {:?}",
+                req
+            ))
+        })?;
+        req.url_mut()
+            .query_pairs_mut()
+            .append_pair(page_param, self.next_page.as_deref().unwrap_or(""));
+        Ok(req)
+    }
+
+    fn items(&self) -> Vec<Self::Item> {
+        self.items.clone()
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ProjectArtifactResultsPage {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.items).into(),
+            if let Some(next_page) = &self.next_page {
+                format!("{:?}", next_page).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["items".into(), "next_page".into()]
+    }
+}
+
 #[doc = "Active category metadata available for project submission flows."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -24905,6 +26525,9 @@ pub struct ProjectResponse {
     pub publication_status: KclProjectPublicationStatus,
     #[doc = "Current content version's revision. Use as expected_revision for content saves. Library moves do not change this value."]
     pub revision: String,
+    #[doc = "Saved scene, present only when requested and a compatible pair is available."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<ProjectScene>,
     #[doc = "User-facing project title."]
     pub title: String,
     #[doc = "When the current version was last updated, including preview updates. This is separate from the project row's update timestamp."]
@@ -24923,7 +26546,7 @@ impl std::fmt::Display for ProjectResponse {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for ProjectResponse {
-    const LENGTH: usize = 17;
+    const LENGTH: usize = 18;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.access).into(),
@@ -24949,6 +26572,11 @@ impl tabled::Tabled for ProjectResponse {
             format!("{:?}", self.publication).into(),
             format!("{:?}", self.publication_status).into(),
             self.revision.clone().into(),
+            if let Some(scene) = &self.scene {
+                format!("{:?}", scene).into()
+            } else {
+                String::new().into()
+            },
             self.title.clone().into(),
             format!("{:?}", self.updated_at).into(),
         ]
@@ -24971,8 +26599,92 @@ impl tabled::Tabled for ProjectResponse {
             "publication".into(),
             "publication_status".into(),
             "revision".into(),
+            "scene".into(),
             "title".into(),
             "updated_at".into(),
+        ]
+    }
+}
+
+#[doc = "Project-relative module paths keyed by the graph's module IDs."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct Filenames {}
+
+impl std::fmt::Display for Filenames {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for Filenames {
+    const LENGTH: usize = 0;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![]
+    }
+}
+
+#[doc = "Immutable artifacts for displaying the saved entrypoint without a live modeling session."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct ProjectScene {
+    #[doc = "KCL artifact graph for the geometry in this model."]
+    pub artifact_graph_id: uuid::Uuid,
+    #[doc = "Project-relative module paths keyed by the graph's module IDs."]
+    pub filenames: Filenames,
+    #[doc = "Binary glTF model with geometry UUIDs."]
+    pub glb_artifact_id: uuid::Uuid,
+    #[doc = "Format version of the serialized KCL artifact graph."]
+    pub graph_schema_version: i32,
+    #[doc = "KCL library version that generated both artifacts."]
+    pub kcl_lib_version: String,
+    #[doc = "Source version to use when downloading both artifacts."]
+    pub version_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for ProjectScene {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for ProjectScene {
+    const LENGTH: usize = 6;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.artifact_graph_id).into(),
+            format!("{:?}", self.filenames).into(),
+            format!("{:?}", self.glb_artifact_id).into(),
+            format!("{:?}", self.graph_schema_version).into(),
+            self.kcl_lib_version.clone().into(),
+            format!("{:?}", self.version_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "artifact_graph_id".into(),
+            "filenames".into(),
+            "glb_artifact_id".into(),
+            "graph_schema_version".into(),
+            "kcl_lib_version".into(),
+            "version_id".into(),
         ]
     }
 }
@@ -25424,6 +27136,9 @@ pub struct ProjectVersionDetailResponse {
     pub preview_url: Option<String>,
     #[doc = "Relative path to this version's project manifest."]
     pub project_toml_path: String,
+    #[doc = "Saved scene, present only when requested and a compatible pair is available."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene: Option<ProjectScene>,
     #[doc = "Title saved with this version."]
     pub title: String,
 }
@@ -25440,7 +27155,7 @@ impl std::fmt::Display for ProjectVersionDetailResponse {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for ProjectVersionDetailResponse {
-    const LENGTH: usize = 12;
+    const LENGTH: usize = 13;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             format!("{:?}", self.ancestry_status).into(),
@@ -25462,6 +27177,11 @@ impl tabled::Tabled for ProjectVersionDetailResponse {
                 String::new().into()
             },
             self.project_toml_path.clone().into(),
+            if let Some(scene) = &self.scene {
+                format!("{:?}", scene).into()
+            } else {
+                String::new().into()
+            },
             self.title.clone().into(),
         ]
     }
@@ -25479,6 +27199,7 @@ impl tabled::Tabled for ProjectVersionDetailResponse {
             "preview_status".into(),
             "preview_url".into(),
             "project_toml_path".into(),
+            "scene".into(),
             "title".into(),
         ]
     }
@@ -26634,6 +28355,65 @@ impl tabled::Tabled for RenameProjectLibraryRequest {
             "description".into(),
             "expected_revision".into(),
             "name".into(),
+        ]
+    }
+}
+
+#[doc = "Explicit permission to buy the same bundle once per future depletion by metered usage. The saved card and maximum charge are taken from a completed manual purchase."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct RepurchaseApproval {
+    #[doc = "Explicitly allow future automatic charges when usage consumes the last credit."]
+    pub accept_automatic_charges: bool,
+    #[doc = "A successful manual purchase on this personal account."]
+    pub approved_quote_id: uuid::Uuid,
+    #[doc = "A new random UUID per consent, reused on retries."]
+    pub authorization_id: uuid::Uuid,
+    #[doc = "The default card approved for future charges."]
+    pub expected_payment_method_id: String,
+    #[doc = "Tax-inclusive maximum charge, equal to the approved manual payment, in USD cents."]
+    pub maximum_total_cents: i64,
+    #[doc = "Maximum total automatic spending per billing period including tax, in USD cents."]
+    pub period_limit_cents: i64,
+    #[doc = "Version shown at the time of consent."]
+    pub terms_version: i32,
+}
+
+impl std::fmt::Display for RepurchaseApproval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for RepurchaseApproval {
+    const LENGTH: usize = 7;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.accept_automatic_charges).into(),
+            format!("{:?}", self.approved_quote_id).into(),
+            format!("{:?}", self.authorization_id).into(),
+            self.expected_payment_method_id.clone().into(),
+            format!("{:?}", self.maximum_total_cents).into(),
+            format!("{:?}", self.period_limit_cents).into(),
+            format!("{:?}", self.terms_version).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "accept_automatic_charges".into(),
+            "approved_quote_id".into(),
+            "authorization_id".into(),
+            "expected_payment_method_id".into(),
+            "maximum_total_cents".into(),
+            "period_limit_cents".into(),
+            "terms_version".into(),
         ]
     }
 }
@@ -29309,6 +31089,97 @@ pub enum StorageProvider {
     ZooManaged,
 }
 
+#[doc = "The order determines which part represents the job."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct SubmittedInputs {
+    pub parts: Vec<SubmittedPart>,
+}
+
+impl std::fmt::Display for SubmittedInputs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for SubmittedInputs {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.parts).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["parts".into()]
+    }
+}
+
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct SubmittedPart {
+    #[doc = "KCL helpers resolved by the server in the same snapshot as the model."]
+    pub dependencies: Vec<String>,
+    pub finish: String,
+    pub material: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    pub path: String,
+    #[doc = "A UUID usually v4 or v7"]
+    pub project_version_id: uuid::Uuid,
+    pub quantity: i64,
+    pub supporting_files: Vec<SupportingFile>,
+}
+
+impl std::fmt::Display for SubmittedPart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for SubmittedPart {
+    const LENGTH: usize = 8;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.dependencies).into(),
+            self.finish.clone().into(),
+            self.material.clone().into(),
+            if let Some(notes) = &self.notes {
+                format!("{:?}", notes).into()
+            } else {
+                String::new().into()
+            },
+            self.path.clone().into(),
+            format!("{:?}", self.project_version_id).into(),
+            format!("{:?}", self.quantity).into(),
+            format!("{:?}", self.supporting_files).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            "dependencies".into(),
+            "finish".into(),
+            "material".into(),
+            "notes".into(),
+            "path".into(),
+            "project_version_id".into(),
+            "quantity".into(),
+            "supporting_files".into(),
+        ]
+    }
+}
+
 #[doc = "Indicates which kind of Stripe intent requires customer action during subscription creation."]
 #[derive(
     serde :: Serialize,
@@ -29357,6 +31228,79 @@ pub enum SubscriptionBillingMode {
     #[serde(rename = "contract")]
     #[display("contract")]
     Contract,
+}
+
+#[doc = "A payment attempt, distinct from the plan currently in effect."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct SubscriptionCheckout {
+    #[doc = "Original Stripe invoice. Pass this as the checkout query to resume verification."]
+    pub invoice_id: String,
+    #[doc = "Current checkout outcome."]
+    pub status: SubscriptionCheckoutStatus,
+}
+
+impl std::fmt::Display for SubscriptionCheckout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for SubscriptionCheckout {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            self.invoice_id.clone().into(),
+            format!("{:?}", self.status).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["invoice_id".into(), "status".into()]
+    }
+}
+
+#[doc = "Outcome of the most recent subscription checkout."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum SubscriptionCheckoutStatus {
+    #[doc = "Complete the invoice PaymentIntent using the returned action."]
+    #[serde(rename = "requires_action")]
+    #[display("requires_action")]
+    RequiresAction,
+    #[doc = "Stripe has not finished collecting payment or applying the change."]
+    #[serde(rename = "processing")]
+    #[display("processing")]
+    Processing,
+    #[doc = "Payment failed and the card cannot be used for this attempt."]
+    #[serde(rename = "declined")]
+    #[display("declined")]
+    Declined,
+    #[doc = "The invoice was voided, the attempt expired or the subscription was canceled."]
+    #[serde(rename = "canceled")]
+    #[display("canceled")]
+    Canceled,
+    #[doc = "Payment and the local subscription assignment are both confirmed."]
+    #[serde(rename = "activated")]
+    #[display("activated")]
+    Activated,
 }
 
 #[doc = "A subscription tier feature."]
@@ -29571,6 +31515,40 @@ pub enum SupportTier {
     Premium,
 }
 
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct SupportingFile {
+    pub path: String,
+    #[doc = "A UUID usually v4 or v7"]
+    pub project_version_id: uuid::Uuid,
+}
+
+impl std::fmt::Display for SupportingFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for SupportingFile {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            self.path.clone().into(),
+            format!("{:?}", self.project_version_id).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["path".into(), "project_version_id".into()]
+    }
+}
+
 #[doc = "The surface area response."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -29712,6 +31690,21 @@ impl tabled::Tabled for SurfaceEdgeReference {
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["edges".into(), "object_id".into()]
     }
+}
+
+#[doc = "Defines a unique location on surface geometry."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum SurfaceLocation {
+    #[doc = "Location on the parametric representation of the surface."]
+    #[serde(rename = "param")]
+    Param {
+        #[doc = "First parametric value"]
+        u: f64,
+        #[doc = "Second parametric value"]
+        v: f64,
+    },
 }
 
 #[doc = "The response from the `Sweep` endpoint."]
@@ -30030,7 +32023,7 @@ pub enum TextToCadResponse {
         model_version: String,
         #[doc = "The output format of the model."]
         output_format: FileExportFormat,
-        #[doc = "The output of the model in the given file format the user requested, base64 encoded. The key of the map is the path of the output file."]
+        #[doc = "In JSON, each output file in the requested format is encoded using URL-safe Base64 without padding. The key of the map is the path of the output file."]
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outputs: Option<std::collections::HashMap<String, base64::Base64Data>>,
         #[doc = "The prompt."]
@@ -33663,6 +35656,24 @@ pub enum WebSocketRequest {
         #[serde(default)]
         responses: bool,
     },
+    #[doc = "Capture scene geometry and return a 3DM export.\n\nBy default, the capture runs at its place in the command stream. With an `execution_id`, it runs at the next eligible batch boundary of that KCL execution.\n\nOn success, the server sends a binary MessagePack `export` response with the 3DM file in `resp.data.files`. If the encoded file exceeds `max_bytes`, the server sends a JSON text error with code `preview_too_large`."]
+    #[serde(rename = "preview_export")]
+    PreviewExport {
+        #[doc = "Optional compression of the 3DM file bytes. Compressed files use the `.3dm.zst` extension. The response envelope stays MessagePack."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        compression: Option<CompressionType>,
+        #[doc = "Bodies to capture. An empty list captures all visible bodies. With an execution ID, every explicitly selected body must exist at capture time. Missing body IDs return an error without retrying."]
+        #[serde(default)]
+        entity_ids: Vec<uuid::Uuid>,
+        #[doc = "Request ID of an `ExecKclProject` previously sent on this connection. If omitted, the preview runs at its place in the modeling command queue. Only one preview may be outstanding per execution. If the execution is unavailable or finishes before capture, the server returns an error."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        execution_id: Option<uuid::Uuid>,
+        #[doc = "Maximum 3DM size in bytes before optional compression, if specified."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_bytes: Option<u64>,
+        #[doc = "ID to correlate with the export response."]
+        request_id: uuid::Uuid,
+    },
     #[doc = "The client-to-server Ping to ensure the WebSocket stays alive."]
     #[serde(rename = "ping")]
     Ping {},
@@ -34074,6 +36085,25 @@ impl tabled::Tabled for WebsiteSupportForm {
     }
 }
 
+#[doc = "Somewhere specific on a 3D body to create an anchor on."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum WhichEdge {
+    #[doc = "Find the edge topologically, by reference to the body's faces. Recommended to use this over other variants."]
+    #[serde(rename = "specifier")]
+    Specifier {
+        #[doc = "The edge specifier that uniquely identifies this edge."]
+        specifier: EdgeSpecifier,
+    },
+    #[doc = "Find the edge by its ID. If possible, prefer Specifier."]
+    #[serde(rename = "id")]
+    Id {
+        #[doc = "The unique ID of this edge."]
+        edge_id: uuid::Uuid,
+    },
+}
+
 #[doc = "Direction of traversal around a planar curve, viewed from its positive normal."]
 #[derive(
     serde :: Serialize,
@@ -34335,6 +36365,9 @@ pub struct ZooProductSubscriptions {
     #[doc = "Type of intent associated with `action_client_secret`."]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action_type: Option<SubscriptionActionType>,
+    #[doc = "Checkout result. The modeling app above always describes current access."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkout: Option<SubscriptionCheckout>,
     #[doc = "A modeling app subscription."]
     pub modeling_app: ModelingAppSubscriptionTier,
 }
@@ -34351,7 +36384,7 @@ impl std::fmt::Display for ZooProductSubscriptions {
 
 #[cfg(feature = "tabled")]
 impl tabled::Tabled for ZooProductSubscriptions {
-    const LENGTH: usize = 3;
+    const LENGTH: usize = 4;
     fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
         vec![
             if let Some(action_client_secret) = &self.action_client_secret {
@@ -34364,6 +36397,11 @@ impl tabled::Tabled for ZooProductSubscriptions {
             } else {
                 String::new().into()
             },
+            if let Some(checkout) = &self.checkout {
+                format!("{:?}", checkout).into()
+            } else {
+                String::new().into()
+            },
             format!("{:?}", self.modeling_app).into(),
         ]
     }
@@ -34372,6 +36410,7 @@ impl tabled::Tabled for ZooProductSubscriptions {
         vec![
             "action_client_secret".into(),
             "action_type".into(),
+            "checkout".into(),
             "modeling_app".into(),
         ]
     }
