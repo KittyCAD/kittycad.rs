@@ -12,6 +12,40 @@ impl Payments {
         Self { client }
     }
 
+    #[doc = "List credit bundles currently available for sale.\n\n```rust,no_run\nasync fn \
+             example_payments_get_public_credit_bundles() -> anyhow::Result<()> {\n    let client \
+             = kittycad::Client::new_from_env();\n    let result: \
+             Vec<kittycad::types::PublicBundleOffer> =\n        \
+             client.payments().get_public_credit_bundles().await?;\n    println!(\"{:?}\", \
+             result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn get_public_credit_bundles<'a>(
+        &'a self,
+    ) -> Result<Vec<crate::types::PublicBundleOffer>, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!("{}/{}", self.client.base_url, "billing/credit-bundles"),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
     #[doc = "Get the authenticated organization's aggregate-usage collection \
              threshold.\n\n```rust,no_run\nasync fn \
              example_payments_get_org_usage_collection_threshold() -> anyhow::Result<()> {\n    \
@@ -764,16 +798,31 @@ impl Payments {
         }
     }
 
-    #[doc = "Get the subscription for an org.\n\nThis endpoint requires authentication by any member of an org. It gets the subscription for the authenticated user's org.\n\n```rust,no_run\nasync fn example_payments_get_org_subscription() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ZooProductSubscriptions =\n        client.payments().get_org_subscription().await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Get the subscription for an org.\n\nThis endpoint requires authentication by any \
+             member of an org. It gets the subscription for the authenticated user's \
+             org.\n\n**Parameters:**\n\n- `checkout: Option<String>`: Resume verification for this \
+             invoice, or use \"latest\" after a lost response.\n\n```rust,no_run\nasync fn \
+             example_payments_get_org_subscription() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: \
+             kittycad::types::ZooProductSubscriptions = client\n        .payments()\n        \
+             .get_org_subscription(Some(\"some-string\".to_string()))\n        .await?;\n    \
+             println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn get_org_subscription<'a>(
         &'a self,
+        checkout: Option<String>,
     ) -> Result<crate::types::ZooProductSubscriptions, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!("{}/{}", self.client.base_url, "org/payment/subscriptions"),
         );
         req = req.bearer_auth(&self.client.token);
+        let mut query_params = vec![];
+        if let Some(p) = checkout {
+            query_params.push(("checkout", p));
+        }
+
+        req = req.query(&query_params);
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {
@@ -869,6 +918,183 @@ impl Payments {
         let status = resp.status();
         if status.is_success() {
             Ok(())
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Authorize automatic repurchase after a successful manual bundle purchase.\n\nMetered API usage that spends the last available credit can trigger one purchase of the same bundle on the same card. The total including tax cannot exceed the approved charge or the remaining period limit. A decline pauses repurchases. Enabling at zero does not initiate a charge.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_payments_authorize_user_bundle_repurchase() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::AutoRepurchase = client\n        .payments()\n        .authorize_user_bundle_repurchase(&kittycad::types::RepurchaseApproval {\n            accept_automatic_charges: true,\n            approved_quote_id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            authorization_id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            expected_payment_method_id: \"some-string\".to_string(),\n            maximum_total_cents: 4 as i64,\n            period_limit_cents: 4 as i64,\n            terms_version: 4 as i32,\n        })\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn authorize_user_bundle_repurchase<'a>(
+        &'a self,
+        body: &crate::types::RepurchaseApproval,
+    ) -> Result<crate::types::AutoRepurchase, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::PUT,
+            format!(
+                "{}/{}",
+                self.client.base_url, "user/billing/auto-repurchase"
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Revoke permission for future repurchases. A payment already in progress may \
+             finish.\n\n**Parameters:**\n\n- `authorization_id: uuid::Uuid`: The exact \
+             authorization to disable. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync \
+             fn example_payments_revoke_user_bundle_repurchase() -> anyhow::Result<()> {\n    let \
+             client = kittycad::Client::new_from_env();\n    client\n        .payments()\n        \
+             .revoke_user_bundle_repurchase(uuid::Uuid::from_str(\n            \
+             \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n        )?)\n        .await?;\n    \
+             Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn revoke_user_bundle_repurchase<'a>(
+        &'a self,
+        authorization_id: uuid::Uuid,
+    ) -> Result<(), crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::DELETE,
+            format!(
+                "{}/{}",
+                self.client.base_url, "user/billing/auto-repurchase"
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let query_params = vec![("authorization_id", format!("{}", authorization_id))];
+        req = req.query(&query_params);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            Ok(())
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Pay for a personal bundle or resume the same payment.\n\nShow the quoted total and card before submitting. The first successful purchase switches off pay-as-you-go. Reuse the same quote ID after network errors or bank authentication. Never store the client secret or include it in a URL.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_payments_purchase_user_bundle() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::BundleCheckout = client\n        .payments()\n        .purchase_user_bundle(&kittycad::types::BundleApproval {\n            accept_prepaid_billing: true,\n            authorized_amount_cents: 4 as i64,\n            expected_payment_method_id: \"some-string\".to_string(),\n            quote_id: uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        })\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn purchase_user_bundle<'a>(
+        &'a self,
+        body: &crate::types::BundleApproval,
+    ) -> Result<crate::types::BundleCheckout, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::POST,
+            format!(
+                "{}/{}",
+                self.client.base_url, "user/billing/bundle-purchases"
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Quote a personal credit bundle, including tax and the saved card to \
+             charge.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             example_payments_quote_user_bundle() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: kittycad::types::BundleQuote = \
+             client\n        .payments()\n        \
+             .quote_user_bundle(&kittycad::types::BundleQuoteRequest {\n            bundle_id: \
+             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        })\n        \
+             .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn quote_user_bundle<'a>(
+        &'a self,
+        body: &crate::types::BundleQuoteRequest,
+    ) -> Result<crate::types::BundleQuote, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::POST,
+            format!("{}/{}", self.client.base_url, "user/billing/bundle-quotes"),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Get your personal credit bundle offers, recent purchases and repurchase \
+             settings.\n\nCredits can fund existing usage invoices. Factory orders are excluded. \
+             Checking this page never charges a payment method.\n\n```rust,no_run\nasync fn \
+             example_payments_get_user_bundles() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: kittycad::types::BundleOverview = \
+             client.payments().get_user_bundles().await?;\n    println!(\"{:?}\", result);\n    \
+             Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn get_user_bundles<'a>(
+        &'a self,
+    ) -> Result<crate::types::BundleOverview, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!("{}/{}", self.client.base_url, "user/billing/bundles"),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
         } else {
             let text = resp.text().await.unwrap_or_default();
             Err(crate::types::error::Error::Server {
@@ -1653,16 +1879,23 @@ impl Payments {
         }
     }
 
-    #[doc = "Get the subscription for a user.\n\nThis endpoint requires authentication by any Zoo user. It gets the subscription for the user.\n\n```rust,no_run\nasync fn example_payments_get_user_subscription() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ZooProductSubscriptions =\n        client.payments().get_user_subscription().await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Get the subscription for a user.\n\nThis endpoint requires authentication by any Zoo user. It gets the subscription for the user.\n\n**Parameters:**\n\n- `checkout: Option<String>`: Resume verification for this invoice, or use \"latest\" after a lost response.\n\n```rust,no_run\nasync fn example_payments_get_user_subscription() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::ZooProductSubscriptions = client\n        .payments()\n        .get_user_subscription(Some(\"some-string\".to_string()))\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn get_user_subscription<'a>(
         &'a self,
+        checkout: Option<String>,
     ) -> Result<crate::types::ZooProductSubscriptions, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::GET,
             format!("{}/{}", self.client.base_url, "user/payment/subscriptions"),
         );
         req = req.bearer_auth(&self.client.token);
+        let mut query_params = vec![];
+        if let Some(p) = checkout {
+            query_params.push(("checkout", p));
+        }
+
+        req = req.query(&query_params);
         let resp = req.send().await?;
         let status = resp.status();
         if status.is_success() {

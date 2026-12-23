@@ -494,10 +494,10 @@ impl Factory {
              manufacturing job being purchased. (required)\n- `payment_attempt_id: uuid::Uuid`: \
              Identity reused by the corresponding acceptance and its transport retries. \
              (required)\n- `quote_id: uuid::Uuid`: The exact published quote accepted by the \
-             customer. (required)\n- `use_credits: Option<bool>`: Include available Zoo usage \
-             credits in the checkout estimate.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
-             example_factory_get_org_quote() -> anyhow::Result<()> {\n    let client = \
-             kittycad::Client::new_from_env();\n    let result: \
+             customer. (required)\n- `use_credits: Option<bool>`: Used only for earlier invoices. \
+             New quotes always show the full price.\n\n```rust,no_run\nuse \
+             std::str::FromStr;\nasync fn example_factory_get_org_quote() -> anyhow::Result<()> \
+             {\n    let client = kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::FactoryQuoteDetail = client\n        .factory()\n        \
              .get_org_quote(\n            \
              uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            \
@@ -557,8 +557,8 @@ impl Factory {
              Generate once for an explicit acceptance and reuse for every transport retry. A new \
              attempt after a confirmed decline requires a new UUID. (required)\n- `quote_id: \
              uuid::Uuid`: The exact published quote accepted by the customer. (required)\n- \
-             `use_credits: Option<bool>`: Apply available Zoo usage credits to this purchase \
-             before charging the default card.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             `use_credits: Option<bool>`: For recovery only, match the original invoice's credit \
+             selection.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
              example_factory_accept_org_quote() -> anyhow::Result<()> {\n    let client = \
              kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::FactoryQuoteAcceptance = client\n        .factory()\n        \
@@ -855,12 +855,13 @@ impl Factory {
         }
     }
 
-    #[doc = "Submit a complete new revision as a current human member of the owning organization.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The requested job's identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_factory_create_org_job_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::FactoryJobResponse = client\n        .factory()\n        .create_org_job_version(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Submit a complete new revision as a current human member of the owning organization.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The requested job's identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_factory_create_org_job_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::FactoryJobResponse = client\n        .factory()\n        .create_org_job_version(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::FactoryRevisionForm {\n                fields: Some(kittycad::types::Fields {}),\n                parts: Some(vec![kittycad::types::FactoryPartRequest {\n                    finish: \"some-string\".to_string(),\n                    material: \"some-string\".to_string(),\n                    notes: Some(\"some-string\".to_string()),\n                    path: \"some-string\".to_string(),\n                    project_version_id: Some(uuid::Uuid::from_str(\n                        \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                    )?),\n                    quantity: 4 as i64,\n                    supporting_files: vec![kittycad::types::FactorySupportingFileRequest {\n                        path: \"some-string\".to_string(),\n                        project_version_id: Some(uuid::Uuid::from_str(\n                            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                        )?),\n                    }],\n                }]),\n                project_id: Some(uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?),\n                removed_files: vec![\"some-string\".to_string()],\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn create_org_job_version<'a>(
         &'a self,
         attachments: Vec<crate::types::multipart::Attachment>,
         job_id: uuid::Uuid,
+        body: &crate::types::FactoryRevisionForm,
     ) -> Result<crate::types::FactoryJobResponse, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::POST,
@@ -873,6 +874,10 @@ impl Factory {
         req = req.bearer_auth(&self.client.token);
         use std::convert::TryInto;
         let mut form = reqwest::multipart::Form::new();
+        let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(&body)?);
+        json_part = json_part.file_name(format!("{}.json", "body"));
+        json_part = json_part.mime_str("application/json")?;
+        form = form.part("body", json_part);
         for attachment in attachments {
             form = form.part(attachment.name.clone(), attachment.try_into()?);
         }
@@ -1347,11 +1352,12 @@ impl Factory {
         }
     }
 
-    #[doc = "Submit a part for manufacturing. Requires a signed-in Zoo account.\n\nThe request is `multipart/form-data`: - one JSON part named `body` (`FactoryIntakeForm`) whose `fields` object holds   intake data (material, finish, quantity, notes, …). Material and finish   are required customer-visible catalog names; all other fields are stored   verbatim so they can be added or renamed without an API change.   The same JSON part requires `shipping_address_revision_id` and `is_expedited`.   First create a delivery address through `/user/addresses` or `/org/addresses`   for the job's owner, then submit its `revision_id`, not its stable card `id`.   All delivery fields except company and street2 are required for Factory.   `is_expedited` is required and accepts booleans or the exact strings \"true\"/\"false\".   The job pins that revision without changing billing or following later address-book edits. - one or more file parts (any part name). At least one file is required.\n\nThe submitter's identity (email, name, user id) comes from the authenticated account, not the form.\n\nFetch `GET /user/factory/materials` and `GET /user/factory/finishes`, then send the returned exact `material` and `finish` names. The server rejects missing, non-string, unknown, deleted, and internal-only choices with these stable field-specific `error_code` values: - `factory_material_input_missing` - `factory_material_input_invalid_type` - `factory_material_not_found` - `factory_material_not_customer_visible` - `factory_finish_input_missing` - `factory_finish_input_invalid_type` - `factory_finish_not_found` - `factory_finish_not_customer_visible` - `quantity`: a positive integer.\n\nExample `body` part: ```ignorejson { \"fields\": { \"material\": \"6061 Aluminum\", \"finish\": \"Anodized\", \"quantity\": 10 }, \"shipping_address_revision_id\": \"00000000-0000-4000-8000-000000000001\", \"is_expedited\": false } ```ignore\n\nExample request (curl): ```ignore curl -X POST https://api.zoo.dev/user/factory/jobs \\   -H \"Authorization: Bearer $ZOO_API_TOKEN\" \\   -F 'body={\"fields\":{\"material\":\"6061 Aluminum\",\"finish\":\"Anodized\",\"quantity\":10},\"shipping_address_revision_id\":\"00000000-0000-4000-8000-000000000001\",\"is_expedited\":false};type=application/json' \\   -F 'file=@bracket.step' ```ignore\n\nReturns `201` with the created job (`FactoryJobResponse`).\n\n```rust,no_run\nasync fn example_factory_create_user_job() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::FactoryJobResponse = client\n        .factory()\n        .create_user_job(vec![kittycad::types::multipart::Attachment {\n            name: \"thing\".to_string(),\n            filepath: Some(\"myfile.json\".into()),\n            content_type: Some(\"application/json\".to_string()),\n            data: std::fs::read(\"myfile.json\").unwrap(),\n        }])\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Submit one or more parts for manufacturing. Requires a signed-in Zoo account.\n\nThe request is `multipart/form-data`: - one JSON part named `body` (`FactoryIntakeForm`) whose `fields` object holds   intake data (material, finish, quantity, notes, …). Material and finish   are required customer-visible catalog names; all other fields are stored   verbatim so they can be added or renamed without an API change.   The same JSON part requires `shipping_address_revision_id` and `is_expedited`.   First create a delivery address through `/user/addresses` or `/org/addresses`   for the job's owner, then submit its `revision_id`, not its stable card `id`.   All delivery fields except company and street2 are required for Factory.   `is_expedited` is required and accepts booleans or the exact strings \"true\"/\"false\".   The job pins that revision without changing billing or following later address-book edits. - uploaded file parts, unless selecting models from a saved Project.\n\nFor an itemized job, put an ordered array named `parts` beside `fields` in the JSON. Each part specifies `path`, `quantity`, `material`, `finish`, optional `notes` and `supporting_files`. Link each supporting PDF by path. Upload STEP or STP files, or supply a `project_id` and select any mix of KCL, STEP, and STP models from one saved Project version. In the latter case each model and PDF also specifies its `project_version_id`. Keep only shared `needed_by` and `notes` in `fields`.\n\nThe submitter's identity (email, name, user id) comes from the authenticated account, not the form.\n\nFetch `GET /user/factory/materials` and `GET /user/factory/finishes`, then send the returned exact `material` and `finish` names. The server rejects missing, non-string, unknown, deleted, and internal-only choices with these stable field-specific `error_code` values: - `factory_material_input_missing` - `factory_material_input_invalid_type` - `factory_material_not_found` - `factory_material_not_customer_visible` - `factory_finish_input_missing` - `factory_finish_input_invalid_type` - `factory_finish_not_found` - `factory_finish_not_customer_visible` - `quantity`: a positive integer.\n\nExample `body` part: ```ignorejson { \"fields\": { \"material\": \"6061 Aluminum\", \"finish\": \"Anodized\", \"quantity\": 10 }, \"shipping_address_revision_id\": \"00000000-0000-4000-8000-000000000001\", \"is_expedited\": false } ```ignore\n\nExample request (curl): ```ignore curl -X POST https://api.zoo.dev/user/factory/jobs \\   -H \"Authorization: Bearer $ZOO_API_TOKEN\" \\   -F 'body={\"fields\":{\"material\":\"6061 Aluminum\",\"finish\":\"Anodized\",\"quantity\":10},\"shipping_address_revision_id\":\"00000000-0000-4000-8000-000000000001\",\"is_expedited\":false};type=application/json' \\   -F 'file=@bracket.step' ```ignore\n\nReturns `201` with the created job (`FactoryJobResponse`).\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_factory_create_user_job() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::FactoryJobResponse = client\n        .factory()\n        .create_user_job(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            &kittycad::types::FactoryIntakeForm {\n                fields: Some(serde_json::Value::String(\"some-string\".to_string())),\n                is_expedited: true,\n                parts: Some(vec![kittycad::types::FactoryPartRequest {\n                    finish: \"some-string\".to_string(),\n                    material: \"some-string\".to_string(),\n                    notes: Some(\"some-string\".to_string()),\n                    path: \"some-string\".to_string(),\n                    project_version_id: Some(uuid::Uuid::from_str(\n                        \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                    )?),\n                    quantity: 4 as i64,\n                    supporting_files: vec![kittycad::types::FactorySupportingFileRequest {\n                        path: \"some-string\".to_string(),\n                        project_version_id: Some(uuid::Uuid::from_str(\n                            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                        )?),\n                    }],\n                }]),\n                project_id: Some(uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?),\n                shipping_address_revision_id: uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?,\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn create_user_job<'a>(
         &'a self,
         attachments: Vec<crate::types::multipart::Attachment>,
+        body: &crate::types::FactoryIntakeForm,
     ) -> Result<crate::types::FactoryJobResponse, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::POST,
@@ -1360,6 +1366,10 @@ impl Factory {
         req = req.bearer_auth(&self.client.token);
         use std::convert::TryInto;
         let mut form = reqwest::multipart::Form::new();
+        let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(&body)?);
+        json_part = json_part.file_name(format!("{}.json", "body"));
+        json_part = json_part.mime_str("application/json")?;
+        form = form.part("body", json_part);
         for attachment in attachments {
             form = form.part(attachment.name.clone(), attachment.try_into()?);
         }
@@ -1550,13 +1560,13 @@ impl Factory {
         }
     }
 
-    #[doc = "Get your published Factory quote with its current shipping, tax, credits, and \
-             checkout total.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job \
-             being purchased. (required)\n- `payment_attempt_id: uuid::Uuid`: Identity reused by \
-             the corresponding acceptance and its transport retries. (required)\n- `quote_id: \
+    #[doc = "Get your published Factory quote with shipping, tax, and the checkout \
+             total.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The manufacturing job being \
+             purchased. (required)\n- `payment_attempt_id: uuid::Uuid`: Identity reused by the \
+             corresponding acceptance and its transport retries. (required)\n- `quote_id: \
              uuid::Uuid`: The exact published quote accepted by the customer. (required)\n- \
-             `use_credits: Option<bool>`: Include available Zoo usage credits in the checkout \
-             estimate.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             `use_credits: Option<bool>`: Used only for earlier invoices. New quotes always show \
+             the full price.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
              example_factory_get_user_quote() -> anyhow::Result<()> {\n    let client = \
              kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::FactoryQuoteDetail = client\n        .factory()\n        \
@@ -1618,8 +1628,8 @@ impl Factory {
              Generate once for an explicit acceptance and reuse for every transport retry. A new \
              attempt after a confirmed decline requires a new UUID. (required)\n- `quote_id: \
              uuid::Uuid`: The exact published quote accepted by the customer. (required)\n- \
-             `use_credits: Option<bool>`: Apply available Zoo usage credits to this purchase \
-             before charging the default card.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
+             `use_credits: Option<bool>`: For recovery only, match the original invoice's credit \
+             selection.\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
              example_factory_accept_user_quote() -> anyhow::Result<()> {\n    let client = \
              kittycad::Client::new_from_env();\n    let result: \
              kittycad::types::FactoryQuoteAcceptance = client\n        .factory()\n        \
@@ -1926,24 +1936,13 @@ impl Factory {
         }
     }
 
-    #[doc = "Submit a complete new revision of a personal Factory job.\n\n**Parameters:**\n\n- \
-             `job_id: uuid::Uuid`: The requested job's identifier. \
-             (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn \
-             example_factory_create_user_job_version() -> anyhow::Result<()> {\n    let client = \
-             kittycad::Client::new_from_env();\n    let result: \
-             kittycad::types::FactoryJobResponse = client\n        .factory()\n        \
-             .create_user_job_version(\n            vec![kittycad::types::multipart::Attachment \
-             {\n                name: \"thing\".to_string(),\n                filepath: \
-             Some(\"myfile.json\".into()),\n                content_type: \
-             Some(\"application/json\".to_string()),\n                data: \
-             std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            \
-             uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n        )\n        \
-             .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[doc = "Submit a complete new revision of a personal Factory job.\n\n**Parameters:**\n\n- `job_id: uuid::Uuid`: The requested job's identifier. (required)\n\n```rust,no_run\nuse std::str::FromStr;\nasync fn example_factory_create_user_job_version() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::FactoryJobResponse = client\n        .factory()\n        .create_user_job_version(\n            vec![kittycad::types::multipart::Attachment {\n                name: \"thing\".to_string(),\n                filepath: Some(\"myfile.json\".into()),\n                content_type: Some(\"application/json\".to_string()),\n                data: std::fs::read(\"myfile.json\").unwrap(),\n            }],\n            uuid::Uuid::from_str(\"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\")?,\n            &kittycad::types::FactoryRevisionForm {\n                fields: Some(kittycad::types::Fields {}),\n                parts: Some(vec![kittycad::types::FactoryPartRequest {\n                    finish: \"some-string\".to_string(),\n                    material: \"some-string\".to_string(),\n                    notes: Some(\"some-string\".to_string()),\n                    path: \"some-string\".to_string(),\n                    project_version_id: Some(uuid::Uuid::from_str(\n                        \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                    )?),\n                    quantity: 4 as i64,\n                    supporting_files: vec![kittycad::types::FactorySupportingFileRequest {\n                        path: \"some-string\".to_string(),\n                        project_version_id: Some(uuid::Uuid::from_str(\n                            \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                        )?),\n                    }],\n                }]),\n                project_id: Some(uuid::Uuid::from_str(\n                    \"d9797f8d-9ad6-4e08-90d7-2ec17e13471c\",\n                )?),\n                removed_files: vec![\"some-string\".to_string()],\n            },\n        )\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
     #[tracing::instrument]
     pub async fn create_user_job_version<'a>(
         &'a self,
         attachments: Vec<crate::types::multipart::Attachment>,
         job_id: uuid::Uuid,
+        body: &crate::types::FactoryRevisionForm,
     ) -> Result<crate::types::FactoryJobResponse, crate::types::error::Error> {
         let mut req = self.client.client.request(
             http::Method::POST,
@@ -1956,6 +1955,10 @@ impl Factory {
         req = req.bearer_auth(&self.client.token);
         use std::convert::TryInto;
         let mut form = reqwest::multipart::Form::new();
+        let mut json_part = reqwest::multipart::Part::text(serde_json::to_string(&body)?);
+        json_part = json_part.file_name(format!("{}.json", "body"));
+        json_part = json_part.mime_str("application/json")?;
+        form = form.part("body", json_part);
         for attachment in attachments {
             form = form.part(attachment.name.clone(), attachment.try_into()?);
         }
