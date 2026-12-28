@@ -5,7 +5,7 @@ pub mod base64 {
     #![doc = " Base64 data that encodes to url safe base64, but can decode from multiple"]
     #![doc = " base64 implementations to account for various clients and libraries. Compatible"]
     #![doc = " with serde and JsonSchema."]
-    use std::{convert::TryFrom, fmt};
+    use std::fmt;
 
     use serde::{
         de::{Error, Unexpected, Visitor},
@@ -53,15 +53,22 @@ pub mod base64 {
         }
     }
 
-    impl TryFrom<&str> for Base64Data {
-        type Error = anyhow::Error;
-        fn try_from(v: &str) -> Result<Self, Self::Error> {
+    impl core::str::FromStr for Base64Data {
+        type Err = anyhow::Error;
+        fn from_str(v: &str) -> Result<Self, Self::Err> {
             for config in ALLOWED_DECODING_FORMATS {
                 if let Ok(data) = config.decode(v.as_bytes()) {
                     return Ok(Base64Data(data));
                 }
             }
             anyhow::bail!("Could not decode base64 data: {}", v);
+        }
+    }
+
+    impl std::convert::TryFrom<&str> for Base64Data {
+        type Error = anyhow::Error;
+        fn try_from(value: &str) -> Result<Self, Self::Error> {
+            str::parse(value)
         }
     }
 
