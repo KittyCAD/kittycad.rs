@@ -67,8 +67,6 @@ impl core::str::FromStr for Base64Data {
     }
 }
 
-// TODO: Delete this impl in favor of core::str::FromStr in the next major
-// version.
 impl std::convert::TryFrom<&str> for Base64Data {
     type Error = anyhow::Error;
 
