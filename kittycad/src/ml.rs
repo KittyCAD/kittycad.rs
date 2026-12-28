@@ -729,6 +729,77 @@ impl Ml {
         }
     }
 
+    #[doc = "Get the signed-in user's simulation permission.\n\n```rust,no_run\nasync fn \
+             example_ml_get_simulation_permission() -> anyhow::Result<()> {\n    let client = \
+             kittycad::Client::new_from_env();\n    let result: \
+             kittycad::types::SimulationPermissionSettings =\n        \
+             client.ml().get_simulation_permission().await?;\n    println!(\"{:?}\", result);\n    \
+             Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn get_simulation_permission<'a>(
+        &'a self,
+    ) -> Result<crate::types::SimulationPermissionSettings, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::GET,
+            format!(
+                "{}/{}",
+                self.client.base_url, "user/zookeeper/simulation-permission"
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
+    #[doc = "Set the signed-in user's simulation permission.\n\nSend the version from the last read or save. A stale version returns 409.\n\n```rust,no_run\nasync fn example_ml_set_simulation_permission() -> anyhow::Result<()> {\n    let client = kittycad::Client::new_from_env();\n    let result: kittycad::types::SimulationPermissionSettings = client\n        .ml()\n        .set_simulation_permission(&kittycad::types::SimulationPermissionSettings {\n            permission: kittycad::types::SimulationPermission::AlwaysAllow,\n            version: 4 as i64,\n        })\n        .await?;\n    println!(\"{:?}\", result);\n    Ok(())\n}\n```"]
+    #[tracing::instrument]
+    pub async fn set_simulation_permission<'a>(
+        &'a self,
+        body: &crate::types::SimulationPermissionSettings,
+    ) -> Result<crate::types::SimulationPermissionSettings, crate::types::error::Error> {
+        let mut req = self.client.client.request(
+            http::Method::PUT,
+            format!(
+                "{}/{}",
+                self.client.base_url, "user/zookeeper/simulation-permission"
+            ),
+        );
+        req = req.bearer_auth(&self.client.token);
+        req = req.json(body);
+        let resp = req.send().await?;
+        let status = resp.status();
+        if status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            serde_json::from_str(&text).map_err(|err| {
+                crate::types::error::Error::from_serde_error(
+                    crate::types::error::SerdeError::new(text.to_string(), err),
+                    status,
+                )
+            })
+        } else {
+            let text = resp.text().await.unwrap_or_default();
+            Err(crate::types::error::Error::Server {
+                body: text.to_string(),
+                status,
+            })
+        }
+    }
+
     #[doc = "Open a websocket to a Zookeeper agent instance.\n\nRemember to authenticate before \
              sending messages. [For WebSockets it's a little \
              different.](/docs/developer-tools/api/authentication?lang=curl#websockets)\n\nAs with \
