@@ -2190,6 +2190,9 @@ pub enum AnnotationMbdLeaderPosition {
         #[doc = "The geometry of the cut face, which determines how the depth is measured."]
         cut_type: AnnotationMbdDimensionCutType,
     },
+    #[doc = "Measures the Angle dimension from the given \"from\" face Currently requires both faces to be planar and non-parallel Note use a negative Y offset within the AnnotationBasicDimension to request an exterior angle measurement, otherwise the interior angle is measured."]
+    #[serde(rename = "angle_from")]
+    AngleFrom {},
     #[doc = "Used in dimension measurements for the to_entity_leader_pos field. Automatically determines which type of leader position to use. If the entity is planar and this is a to_entity_leader_pos dimension field, then StepFrom is used. If the entity is circular or cylindrical, Centroid is used. If the entity is a linear edge NormalizedPos { 0.5, N/A } is used If no other cases apply, then NormalizedPos { 0.5, 0.5 } is used"]
     #[serde(rename = "auto")]
     Auto {},
@@ -4745,6 +4748,23 @@ impl tabled::Tabled for BooleanUnion {
     }
 }
 
+#[doc = "The bottom of a blind hole is *always* stored as the last section of its profile. Blind-hole depth is measured from the opening to the start of this surface."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum Bottom {
+    #[serde(rename = "flat")]
+    Flat { face_id: u32 },
+    #[serde(rename = "conical")]
+    Conical {
+        face_ids: Vec<u32>,
+        #[doc = "Full included angle at the apex, serialized in radians."]
+        point_angle: f64,
+        #[doc = "Radius at the circular base. The end radius at the apex is always 0.0."]
+        start_radius: f64,
+    },
+}
+
 #[doc = "The response from the 'BoundingBox'."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -4880,7 +4900,7 @@ pub struct BundleOffer {
     pub bundle_id: uuid::Uuid,
     #[doc = "General Zoo credits added on successful collection."]
     pub credit_cents: i64,
-    #[doc = "Price before tax."]
+    #[doc = "Price including tax."]
     pub price_cents: i64,
 }
 
@@ -5112,7 +5132,7 @@ pub struct BundleQuote {
     pub payment_method_id: String,
     #[doc = "One immutable purchase identity. Reuse this ID on retries."]
     pub quote_id: uuid::Uuid,
-    #[doc = "Tax in USD cents."]
+    #[doc = "Tax in USD cents, already included in the total."]
     pub tax_cents: i64,
     #[doc = "Exact amount to collect from the card in USD cents."]
     pub total_cents: i64,
@@ -11914,6 +11934,44 @@ impl tabled::Tabled for FaceIsPlanar {
     }
 }
 
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FaceMap {
+    pub id: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uuid: Option<String>,
+}
+
+impl std::fmt::Display for FaceMap {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FaceMap {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.id).into(),
+            if let Some(uuid) = &self.uuid {
+                format!("{:?}", uuid).into()
+            } else {
+                String::new().into()
+            },
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["id".into(), "uuid".into()]
+    }
+}
+
 #[doc = "One customer-selectable Factory catalog entry."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -13610,6 +13668,103 @@ pub enum Feature {
     ZooCorpAuth,
 }
 
+#[doc = "In a serialized report, lengths are in meters and angles are in radians."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FeatureReport {
+    pub faces: Vec<FaceMap>,
+    #[doc = "Geometric features detected on a part."]
+    pub features: Features,
+}
+
+impl std::fmt::Display for FeatureReport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FeatureReport {
+    const LENGTH: usize = 2;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![
+            format!("{:?}", self.faces).into(),
+            format!("{:?}", self.features).into(),
+        ]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["faces".into(), "features".into()]
+    }
+}
+
+#[doc = "The response from the `FeatureReport` command."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct FeatureReportCommandResponse {
+    #[doc = "Detected manufacturing features and their face map. Lengths are in meters and angles are in radians."]
+    pub report_json: FeatureReport,
+}
+
+impl std::fmt::Display for FeatureReportCommandResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for FeatureReportCommandResponse {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.report_json).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["report_json".into()]
+    }
+}
+
+#[doc = "Geometric features detected on a part."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub struct Features {
+    #[doc = "Detected holes by index."]
+    pub holes: std::collections::HashMap<String, Hole>,
+}
+
+impl std::fmt::Display for Features {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "{}",
+            serde_json::to_string_pretty(self).map_err(|_| std::fmt::Error)?
+        )
+    }
+}
+
+#[cfg(feature = "tabled")]
+impl tabled::Tabled for Features {
+    const LENGTH: usize = 1;
+    fn fields(&self) -> Vec<std::borrow::Cow<'static, str>> {
+        vec![format!("{:?}", self.holes).into()]
+    }
+
+    fn headers() -> Vec<std::borrow::Cow<'static, str>> {
+        vec!["holes".into()]
+    }
+}
+
 #[doc = "A file bounding box result."]
 #[derive(
     serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
@@ -14019,6 +14174,31 @@ impl tabled::Tabled for FileDensity {
             "user_id".into(),
         ]
     }
+}
+
+#[doc = "The input formats supported for DFM feature reports."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum FileDfmFeatureReportFormat {
+    #[doc = "STEP (.step or .stp)."]
+    #[serde(rename = "step")]
+    #[display("step")]
+    Step,
+    #[doc = "Rhino 3DM (.3dm)."]
+    #[serde(rename = "rhino")]
+    #[display("rhino")]
+    Rhino,
 }
 
 #[doc = "The valid types of output file formats."]
@@ -14930,6 +15110,50 @@ impl tabled::Tabled for HighlightSetEntity {
     fn headers() -> Vec<std::borrow::Cow<'static, str>> {
         vec!["entity_id".into(), "sequence".into()]
     }
+}
+
+#[doc = "A detected hole's ordered sections and the opening labels in profile order."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum Hole {
+    #[serde(rename = "blind")]
+    Blind {
+        #[doc = "The geometry recognized at one open end, looking inward along the hole profile. Classification examines up to three adjacent wall sections and treats radii within 0.001 mm as equal."]
+        opening: Opening,
+        profile: Vec<HoleSection>,
+    },
+    #[serde(rename = "through")]
+    Through {
+        #[doc = "The geometry recognized at one open end, looking inward along the hole profile. Classification examines up to three adjacent wall sections and treats radii within 0.001 mm as equal."]
+        end_opening: Opening,
+        profile: Vec<HoleSection>,
+        #[doc = "The geometry recognized at one open end, looking inward along the hole profile. Classification examines up to three adjacent wall sections and treats radii within 0.001 mm as equal."]
+        start_opening: Opening,
+    },
+}
+
+#[doc = "One section of the hole profile. Depth is the axial length of this section."]
+#[derive(
+    serde :: Serialize, serde :: Deserialize, PartialEq, Debug, Clone, schemars :: JsonSchema,
+)]
+pub enum HoleSection {
+    #[serde(rename = "cylinder")]
+    Cylinder {
+        depth: f64,
+        face_ids: Vec<u32>,
+        radius: f64,
+    },
+    #[doc = "Start and end follow the order of the hole profile."]
+    #[serde(rename = "cone")]
+    Cone {
+        depth: f64,
+        end_radius: f64,
+        face_ids: Vec<u32>,
+        start_radius: f64,
+    },
+    #[serde(rename = "bottom")]
+    Bottom(Bottom),
 }
 
 #[doc = "Representation of an ICE server used for STUN/TURN Used to initiate WebRTC connections based on <https://developer.mozilla.org/en-US/docs/Web/API/RTCIceServer>"]
@@ -18388,6 +18612,9 @@ pub enum MlCopilotServerMessage {
     #[doc = "Backend-only completed OpenAI response checkpoint.\n\nAPI persists this on the active prompt and includes the latest completed checkpoint only in replay sent to the text-to-CAD backend. It is never forwarded to browser clients."]
     #[serde(rename = "zookeeper_open_ai_response_checkpoint")]
     ZookeeperOpenAiResponseCheckpoint {
+        #[doc = "Opaque fingerprint of the static instructions stored with this response."]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instruction_prefix_fingerprint: Option<String>,
         #[doc = "OpenAI Responses API response identifier."]
         response_id: String,
     },
@@ -20648,6 +20875,12 @@ pub enum ModelingCmd {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         output_unit: Option<UnitLength>,
     },
+    #[doc = "Analyze manufacturing features of a solid in the current scene."]
+    #[serde(rename = "feature_report")]
+    FeatureReport {
+        #[doc = "ID of a scene object containing a B-rep solid, such as the ID returned by `ImportFiles` when importing a STEP file as a B-rep. Mesh-only objects are unsupported."]
+        object_id: uuid::Uuid,
+    },
     #[doc = "Offset a surface by a given distance."]
     #[serde(rename = "offset_surface")]
     OffsetSurface {
@@ -22570,6 +22803,11 @@ pub enum OkModelingCmdResponse {
         #[doc = "The response from the 'BoundingBox'."]
         data: BoundingBox,
     },
+    #[serde(rename = "feature_report")]
+    FeatureReport {
+        #[doc = "The response from the `FeatureReport` command."]
+        data: FeatureReportCommandResponse,
+    },
     #[serde(rename = "offset_surface")]
     OffsetSurface {
         #[doc = "The response from the 'OffsetSurface'."]
@@ -22686,6 +22924,43 @@ pub enum OkWebSocketResponseData {
     #[doc = "Request that the client end this connection and establish a new session using normal authentication and authorization. This does not guarantee that a new session will be accepted."]
     #[serde(rename = "reconnect")]
     Reconnect {},
+}
+
+#[doc = "The geometry recognized at one open end, looking inward along the hole profile. Classification examines up to three adjacent wall sections and treats radii within 0.001 mm as equal."]
+#[derive(
+    serde :: Serialize,
+    serde :: Deserialize,
+    PartialEq,
+    Hash,
+    Debug,
+    Clone,
+    schemars :: JsonSchema,
+    parse_display :: FromStr,
+    parse_display :: Display,
+)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "tabled", derive(tabled::Tabled))]
+pub enum Opening {
+    #[doc = "A cylindrical mouth that continues alone or leads into a wider section."]
+    #[serde(rename = "straight")]
+    #[display("straight")]
+    Straight,
+    #[doc = "A taper narrowing into a cylindrical bore."]
+    #[serde(rename = "counter_sink")]
+    #[display("counter_sink")]
+    CounterSink,
+    #[doc = "A cylindrical recess stepping down to a smaller cylindrical bore."]
+    #[serde(rename = "counter_bore")]
+    #[display("counter_bore")]
+    CounterBore,
+    #[doc = "A cylindrical recess tapering into a smaller cylindrical bore."]
+    #[serde(rename = "counter_drill")]
+    #[display("counter_drill")]
+    CounterDrill,
+    #[doc = "The local wall sections do not match a built-in opening shape."]
+    #[serde(rename = "unclassified")]
+    #[display("unclassified")]
+    Unclassified,
 }
 
 #[doc = "An organization."]
@@ -27820,7 +28095,7 @@ pub enum ProjectionHiddenLineMode {
 pub struct PublicBundleOffer {
     #[doc = "General Zoo credit granted."]
     pub credit_cents: i64,
-    #[doc = "Price before tax."]
+    #[doc = "Price including tax."]
     pub price_cents: i64,
 }
 

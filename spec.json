@@ -4279,6 +4279,209 @@
         "x-billable": false
       }
     },
+    "/file/dfm-feature-report": {
+      "post": {
+        "tags": [
+          "file"
+        ],
+        "summary": "Get CAD file DFM feature report.",
+        "description": "Upload a STEP or Rhino 3DM file containing a single B-rep solid. The engine imports the solid and returns its manufacturing feature report as JSON. Currently, only blind and through holes are reported. Lengths are in meters and angles are in radians. The request body can be up to 25 MB.",
+        "operationId": "create_file_dfm_feature_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src_format",
+            "description": "The format of the uploaded CAD file.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileDfmFeatureReportFormat"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "successful operation",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureReport"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": true
+      },
+      "options": {
+        "tags": [
+          "hidden"
+        ],
+        "summary": "OPTIONS endpoint.",
+        "description": "This is necessary for some preflight requests, specifically POST, PUT, and DELETE.",
+        "operationId": "options_file_dfm_feature_report",
+        "responses": {
+          "204": {
+            "description": "resource updated",
+            "headers": {
+              "Access-Control-Allow-Credentials": {
+                "description": "Access-Control-Allow-Credentials header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "description": "Access-Control-Allow-Headers header. This is a comma-separated list of headers.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "description": "Access-Control-Allow-Methods header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Access-Control-Allow-Origin": {
+                "description": "Access-Control-Allow-Origin header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Content-Location": {
+                "description": "The Content-Location header for responses that are not the final destination. This is used to indicate where the resource can be found, when it is finished.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The location header for redirects and letting users know if there is a websocket they can listen to for status updates on their operation.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
+                "description": "Set-Cookie header.",
+                "style": "simple",
+                "schema": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "X-Api-Call-Id": {
+                "description": "ID for this request. We return it so that users can report this to us and help us debug their problems.",
+                "style": "simple",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-billable": false
+      }
+    },
     "/file/execute/{lang}": {
       "post": {
         "tags": [
@@ -45342,6 +45545,19 @@
             "additionalProperties": false
           },
           {
+            "description": "Measures the Angle dimension from the given \"from\" face Currently requires both faces to be planar and non-parallel Note use a negative Y offset within the AnnotationBasicDimension to request an exterior angle measurement, otherwise the interior angle is measured.",
+            "type": "object",
+            "properties": {
+              "angle_from": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "angle_from"
+            ],
+            "additionalProperties": false
+          },
+          {
             "description": "Used in dimension measurements for the to_entity_leader_pos field. Automatically determines which type of leader position to use. If the entity is planar and this is a to_entity_leader_pos dimension field, then StepFrom is used. If the entity is circular or cylindrical, Centroid is used. If the entity is a linear edge NormalizedPos { 0.5, N/A } is used If no other cases apply, then NormalizedPos { 0.5, 0.5 } is used",
             "type": "object",
             "properties": {
@@ -47982,6 +48198,70 @@
           }
         }
       },
+      "Bottom": {
+        "description": "The bottom of a blind hole is *always* stored as the last section of its profile. Blind-hole depth is measured from the opening to the start of this surface.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "flat": {
+                "type": "object",
+                "properties": {
+                  "face_id": {
+                    "type": "integer",
+                    "format": "uint",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "face_id"
+                ]
+              }
+            },
+            "required": [
+              "flat"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "conical": {
+                "type": "object",
+                "properties": {
+                  "face_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "uint",
+                      "minimum": 0
+                    }
+                  },
+                  "point_angle": {
+                    "description": "Full included angle at the apex, serialized in radians.",
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "start_radius": {
+                    "description": "Radius at the circular base. The end radius at the apex is always 0.0.",
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "face_ids",
+                  "point_angle",
+                  "start_radius"
+                ]
+              }
+            },
+            "required": [
+              "conical"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "BoundingBox": {
         "description": "The response from the 'BoundingBox'.",
         "type": "object",
@@ -48086,7 +48366,7 @@
             "format": "int64"
           },
           "price_cents": {
-            "description": "Price before tax.",
+            "description": "Price including tax.",
             "type": "integer",
             "format": "int64"
           }
@@ -48301,7 +48581,7 @@
             ]
           },
           "tax_cents": {
-            "description": "Tax in USD cents.",
+            "description": "Tax in USD cents, already included in the total.",
             "type": "integer",
             "format": "int64"
           },
@@ -52974,6 +53254,23 @@
           }
         }
       },
+      "FaceMap": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          },
+          "uuid": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "FactoryCustomerCatalogOption": {
         "description": "One customer-selectable Factory catalog entry.",
         "type": "object",
@@ -54185,6 +54482,58 @@
           }
         ]
       },
+      "FeatureReport": {
+        "description": "In a serialized report, lengths are in meters and angles are in radians.",
+        "type": "object",
+        "properties": {
+          "faces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FaceMap"
+            }
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          }
+        },
+        "required": [
+          "faces",
+          "features"
+        ]
+      },
+      "FeatureReportCommandResponse": {
+        "description": "The response from the `FeatureReport` command.",
+        "type": "object",
+        "properties": {
+          "report_json": {
+            "description": "Detected manufacturing features and their face map. Lengths are in meters and angles are in radians.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeatureReport"
+              }
+            ]
+          }
+        },
+        "required": [
+          "report_json"
+        ]
+      },
+      "Features": {
+        "description": "Geometric features detected on a part.",
+        "type": "object",
+        "properties": {
+          "holes": {
+            "description": "Detected holes by index.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Hole"
+            }
+          }
+        },
+        "required": [
+          "holes"
+        ]
+      },
       "FileBoundingBox": {
         "description": "A file bounding box result.",
         "type": "object",
@@ -54593,6 +54942,25 @@
           "status",
           "updated_at",
           "user_id"
+        ]
+      },
+      "FileDfmFeatureReportFormat": {
+        "description": "The input formats supported for DFM feature reports.",
+        "oneOf": [
+          {
+            "description": "STEP (.step or .stp).",
+            "type": "string",
+            "enum": [
+              "step"
+            ]
+          },
+          {
+            "description": "Rhino 3DM (.3dm).",
+            "type": "string",
+            "enum": [
+              "rhino"
+            ]
+          }
         ]
       },
       "FileExportFormat": {
@@ -55348,6 +55716,162 @@
             "minimum": 0
           }
         }
+      },
+      "Hole": {
+        "description": "A detected hole's ordered sections and the opening labels in profile order.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "blind": {
+                "type": "object",
+                "properties": {
+                  "opening": {
+                    "$ref": "#/components/schemas/Opening"
+                  },
+                  "profile": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HoleSection"
+                    }
+                  }
+                },
+                "required": [
+                  "opening",
+                  "profile"
+                ]
+              }
+            },
+            "required": [
+              "blind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "through": {
+                "type": "object",
+                "properties": {
+                  "end_opening": {
+                    "$ref": "#/components/schemas/Opening"
+                  },
+                  "profile": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HoleSection"
+                    }
+                  },
+                  "start_opening": {
+                    "$ref": "#/components/schemas/Opening"
+                  }
+                },
+                "required": [
+                  "end_opening",
+                  "profile",
+                  "start_opening"
+                ]
+              }
+            },
+            "required": [
+              "through"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "HoleSection": {
+        "description": "One section of the hole profile. Depth is the axial length of this section.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "cylinder": {
+                "type": "object",
+                "properties": {
+                  "depth": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "face_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "uint",
+                      "minimum": 0
+                    }
+                  },
+                  "radius": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "depth",
+                  "face_ids",
+                  "radius"
+                ]
+              }
+            },
+            "required": [
+              "cylinder"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Start and end follow the order of the hole profile.",
+            "type": "object",
+            "properties": {
+              "cone": {
+                "type": "object",
+                "properties": {
+                  "depth": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "end_radius": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "face_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "uint",
+                      "minimum": 0
+                    }
+                  },
+                  "start_radius": {
+                    "type": "number",
+                    "format": "double"
+                  }
+                },
+                "required": [
+                  "depth",
+                  "end_radius",
+                  "face_ids",
+                  "start_radius"
+                ]
+              }
+            },
+            "required": [
+              "cone"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bottom": {
+                "$ref": "#/components/schemas/Bottom"
+              }
+            },
+            "required": [
+              "bottom"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "IceServer": {
         "description": "Representation of an ICE server used for STUN/TURN Used to initiate WebRTC connections based on <https://developer.mozilla.org/en-US/docs/Web/API/RTCIceServer>",
@@ -59185,6 +59709,11 @@
               "zookeeper_open_ai_response_checkpoint": {
                 "type": "object",
                 "properties": {
+                  "instruction_prefix_fingerprint": {
+                    "nullable": true,
+                    "description": "Opaque fingerprint of the static instructions stored with this response.",
+                    "type": "string"
+                  },
                   "response_id": {
                     "description": "OpenAI Responses API response identifier.",
                     "type": "string"
@@ -65798,6 +66327,27 @@
             ]
           },
           {
+            "description": "Analyze manufacturing features of a solid in the current scene.",
+            "type": "object",
+            "properties": {
+              "object_id": {
+                "description": "ID of a scene object containing a B-rep solid, such as the ID returned by `ImportFiles` when importing a STEP file as a B-rep. Mesh-only objects are unsupported.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "feature_report"
+                ]
+              }
+            },
+            "required": [
+              "object_id",
+              "type"
+            ]
+          },
+          {
             "description": "Offset a surface by a given distance.",
             "type": "object",
             "properties": {
@@ -69733,6 +70283,24 @@
             "type": "object",
             "properties": {
               "data": {
+                "$ref": "#/components/schemas/FeatureReportCommandResponse"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "feature_report"
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
                 "$ref": "#/components/schemas/OffsetSurface"
               },
               "type": {
@@ -70218,6 +70786,46 @@
             "required": [
               "data",
               "type"
+            ]
+          }
+        ]
+      },
+      "Opening": {
+        "description": "The geometry recognized at one open end, looking inward along the hole profile. Classification examines up to three adjacent wall sections and treats radii within 0.001 mm as equal.",
+        "oneOf": [
+          {
+            "description": "A cylindrical mouth that continues alone or leads into a wider section.",
+            "type": "string",
+            "enum": [
+              "straight"
+            ]
+          },
+          {
+            "description": "A taper narrowing into a cylindrical bore.",
+            "type": "string",
+            "enum": [
+              "counter_sink"
+            ]
+          },
+          {
+            "description": "A cylindrical recess stepping down to a smaller cylindrical bore.",
+            "type": "string",
+            "enum": [
+              "counter_bore"
+            ]
+          },
+          {
+            "description": "A cylindrical recess tapering into a smaller cylindrical bore.",
+            "type": "string",
+            "enum": [
+              "counter_drill"
+            ]
+          },
+          {
+            "description": "The local wall sections do not match a built-in opening shape.",
+            "type": "string",
+            "enum": [
+              "unclassified"
             ]
           }
         ]
@@ -74488,7 +75096,7 @@
             "format": "int64"
           },
           "price_cents": {
-            "description": "Price before tax.",
+            "description": "Price including tax.",
             "type": "integer",
             "format": "int64"
           }
